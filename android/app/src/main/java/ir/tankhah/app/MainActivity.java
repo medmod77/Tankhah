@@ -10,6 +10,8 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(OfflineSpeechPlugin.class);
         registerPlugin(ReceiptOcrPlugin.class);
+        registerPlugin(WidgetPlugin.class);
+        registerPlugin(ReportPdfPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

@@ -16,15 +16,22 @@ import {
   isSpeechSupported, setSpeechHandlers, prepareSpeech, startSpeech, stopSpeech,
 } from './speech.js';
 import {
-  isOcrSupported, recognizeReceiptImage, extractReceiptInfo,
+  isOcrSupported, recognizeReceiptImage, extractReceiptInfo, extractReceiptItems,
 } from './ocr.js';
+import { normalizeCategories } from './categories.js';
+import { updateHomeWidget } from './widget.js';
+import { buildReportHtml, printReportPdf } from './pdf.js';
 
 const $ = id => document.getElementById(id);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 const state = {
   purchases: [],
-  settings: { budget: 0, periodStart: 'month', lastBackupAt: '' },
+  settings: {
+    budget: 0, periodStart: 'month', lastBackupAt: '',
+    warnThreshold: 80, theme: 'system', categories: normalizeCategories(),
+  },
+  undo: { timer: null, onUndo: null },
   view: 'dashboard',
   returnView: 'dashboard',
   currentId: null,
@@ -106,6 +113,7 @@ function normalizePurchase(raw) {
     qty: q > 0 ? q : 1,
     unit: String((raw && raw.unit) || '').trim(),
     store: String((raw && raw.store) || '').trim(),
+    category: String((raw && raw.category) || '').trim(),
     unitPrice: Number.isFinite(up) && up > 0 ? round2(up) : 0,
     totalPrice: Number.isFinite(tp) && tp > 0 ? round2(tp) : 0,
     requestCode: String((raw && raw.requestCode) || '').trim(),
@@ -198,18 +206,67 @@ function renderBackupAlert() {
     + '<button type="button" class="btn small primary backup-btn" data-action="export-json">پشتیبان بگیرید</button>';
 }
 
-function renderHeader() {
+function limitInfo() {
   const budget = Number(state.settings.budget) || 0;
   const spent = spentForPeriod(state.settings.periodStart);
   const remaining = budget - spent;
+  const pct = budget > 0 ? (spent / budget) * 100 : 0;
+  const rawT = Number(state.settings.warnThreshold);
+  const warnPct = Number.isFinite(rawT) && rawT >= 0 ? rawT : 80;
+  const over = budget > 0 && spent > budget;
+  const near = budget > 0 && !over && warnPct > 0 && pct >= warnPct;
+  return { budget, spent, remaining, pct, warnPct, over, near };
+}
+
+function renderLimitAlert() {
+  const el = $('limit-alert');
+  if (!el) return;
+  const info = limitInfo();
+  if (info.over) {
+    el.className = 'limit-alert over';
+    el.innerHTML = `<span>⛔ تنخواه دوره تمام شده و ${money(Math.abs(info.remaining))} بیشتر از سقف خرج شده است.</span>`;
+  } else if (info.near) {
+    el.className = 'limit-alert';
+    el.innerHTML = `<span>⚠️ ${fmtNum(Math.round(info.pct))}٪ تنخواه دوره مصرف شده؛ ${money(info.remaining)} مانده است.</span>`;
+  } else {
+    el.className = 'limit-alert hidden';
+    el.innerHTML = '';
+  }
+}
+
+function syncWidget() {
+  const info = limitInfo();
+  updateHomeWidget({
+    remaining: info.budget > 0 || state.purchases.length ? fmtNum(Math.round(info.remaining)) : '—',
+    budget: info.budget > 0 ? fmtNum(Math.round(info.budget)) : '—',
+    spent: fmtNum(Math.round(info.spent)),
+  });
+}
+
+function renderHeader() {
+  const info = limitInfo();
   const chip = $('balance-chip');
-  if (!budget && !state.purchases.length) {
+  if (!info.budget && !state.purchases.length) {
     chip.textContent = 'تنخواه: —';
     chip.title = 'مبلغ تنخواه را در تنظیمات وارد کنید';
   } else {
-    chip.textContent = 'مانده: ' + money(remaining);
-    chip.title = money(remaining);
+    chip.textContent = 'مانده: ' + money(info.remaining);
+    chip.title = money(info.remaining);
   }
+  chip.classList.toggle('warn', info.near || info.over);
+  renderLimitAlert();
+  syncWidget();
+}
+
+function refreshChrome() {
+  renderHeader();
+}
+
+function renderCurrentView() {
+  if (state.view === 'dashboard') renderDashboard();
+  else if (state.view === 'list') renderList();
+  else if (state.view === 'reports') renderReports();
+  else if (state.view === 'settings') fillSettingsForm();
 }
 
 function purchaseCard(p) {
@@ -217,6 +274,7 @@ function purchaseCard(p) {
   const meta = [];
   meta.push((fmtNum(p.qty) + ' ' + (p.unit || '')).trim());
   if (p.store) meta.push(esc(p.store));
+  if (p.category) meta.push('🏷 ' + esc(p.category));
   if (p.requestCode) meta.push('کد ' + esc(p.requestCode));
   meta.push(formatJalali(p.date, 'short'));
   const badges = [];
@@ -272,18 +330,39 @@ function renderDashboard() {
 }
 
 // ---------- list ----------
+function populateCategoryFilter() {
+  const sel = $('filter-category');
+  if (!sel) return;
+  const cur = sel.value || 'all';
+  const names = [];
+  const seen = new Set();
+  const add = n => { const v = String(n || '').trim(); if (!v || seen.has(v)) return; seen.add(v); names.push(v); };
+  for (const c of state.settings.categories) add(c.name);
+  for (const p of state.purchases) add(p.category);
+  sel.innerHTML = '<option value="all">همه دسته‌ها</option>' +
+    names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('') +
+    '<option value="__none">بدون دسته</option>';
+  sel.value = (cur === 'all' || cur === '__none' || names.includes(cur)) ? cur : 'all';
+}
+
 function filteredPurchases() {
   const q = normalizeFa($('search-input').value || '').toLowerCase();
   const status = $('filter-status').value || 'all';
+  const cat = ($('filter-category') && $('filter-category').value) || 'all';
   return state.purchases.filter(p => {
     if (status !== 'all' && p.status !== status) return false;
+    if (cat !== 'all') {
+      if (cat === '__none') { if (p.category) return false; }
+      else if ((p.category || '') !== cat) return false;
+    }
     if (!q) return true;
-    const hay = normalizeFa([p.name, p.store, p.requestCode, p.note, p.unit].join(' ')).toLowerCase();
+    const hay = normalizeFa([p.name, p.store, p.category, p.requestCode, p.note, p.unit].join(' ')).toLowerCase();
     return hay.includes(q);
   });
 }
 
 function renderList() {
+  populateCategoryFilter();
   const list = filteredPurchases();
   const total = list.reduce((s, p) => s + (p.totalPrice > 0 ? p.totalPrice : 0), 0);
   const noPrice = list.filter(p => !(p.totalPrice > 0)).length;
@@ -364,18 +443,70 @@ function renderDailyChart(priced, range) {
   }).join('');
 }
 
+function reportBounds(range) {
+  if (range === 'today') {
+    const d = todayISO();
+    return { start: d, end: d, label: 'امروز (' + formatJalali(d, 'long') + ')' };
+  }
+  if (range === 'month') {
+    const j = isoToJalali(todayISO());
+    return {
+      start: periodStartISO('month'),
+      end: periodEndISO('month'),
+      label: `${jalaliMonthName(j.jm)} ${fmtNum(j.jy)}`,
+    };
+  }
+  return { start: null, end: null, label: 'همه خریدها' };
+}
+
+function categoryEntries(priced) {
+  const budgets = new Map();
+  for (const c of state.settings.categories) budgets.set(c.name, Number(c.budget) || 0);
+  const map = new Map();
+  for (const p of priced) {
+    const key = p.category || '';
+    const row = map.get(key) || { label: key || 'بدون دسته', total: 0, count: 0, budget: budgets.get(key) || 0 };
+    row.total += p.totalPrice;
+    row.count += 1;
+    map.set(key, row);
+  }
+  for (const [name, budget] of budgets) {
+    if (budget > 0 && !map.has(name)) map.set(name, { label: name, total: 0, count: 0, budget });
+  }
+  return Array.from(map.values()).filter(r => r.total > 0 || r.budget > 0).sort((a, b) => b.total - a.total);
+}
+
+function renderCategoryBars(priced) {
+  const el = $('report-categories');
+  if (!el) return;
+  const rows = categoryEntries(priced);
+  if (!rows.length) {
+    el.innerHTML = '<div class="empty-inline">داده‌ای برای نمایش نیست.</div>';
+    return;
+  }
+  const max = Math.max(...rows.map(r => r.total), 1);
+  el.innerHTML = rows.map(r => {
+    const base = r.budget > 0 ? r.budget : max;
+    const pct = Math.max(4, Math.min(100, Math.round((r.total / base) * 100)));
+    const over = r.budget > 0 && r.total > r.budget;
+    let sub = '';
+    if (r.budget > 0) {
+      const left = r.budget - r.total;
+      sub = `<div class="bar-sub">بودجه: ${money(r.budget)} • ${left >= 0 ? 'مانده: ' + money(left) : 'بیش از بودجه: ' + money(Math.abs(left))}</div>`;
+    }
+    return `<div class="bar-row">
+      <div class="bar-top"><span title="${esc(r.label)}">${esc(r.label)}</span><b>${money(r.total)}</b></div>
+      <div class="bar-track"><div class="bar-fill${over ? ' over' : ''}" style="width:${pct}%"></div></div>
+      ${sub}
+    </div>`;
+  }).join('');
+}
+
 function renderReports() {
   $$('#report-range .seg-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.range === state.reportRange));
-  const range = state.reportRange;
-  let start = null;
-  let end = null;
-  if (range === 'today') {
-    start = todayISO();
-    end = start;
-  } else if (range === 'month') {
-    start = periodStartISO('month');
-    end = periodEndISO('month');
-  }
+  const bounds = reportBounds(state.reportRange);
+  const start = bounds.start;
+  const end = bounds.end;
   const inRange = state.purchases.filter(p => {
     if (start && p.date < start) return false;
     if (end && p.date > end) return false;
@@ -394,16 +525,102 @@ function renderReports() {
     ? `${fmtNum(noPrice)} خرید بدون قیمت (در انتظار تکمیل) در این بازه هست و در جمع هزینه حساب نشده است.`
     : '';
 
+  renderCategoryBars(priced);
   renderBars('report-stores', groupSum(priced, p => normalizeFa(p.store || '').trim() || '__none', p => p.store || 'نامشخص'));
   renderBars('report-codes', groupSum(priced, p => normalizeFa(p.requestCode || '').trim() || '__none', p => p.requestCode ? 'کد ' + p.requestCode : 'بدون کد'));
   renderBars('report-items', groupSum(priced, p => normalizeFa(p.name).toLowerCase(), p => p.name));
-  renderDailyChart(priced, range);
+  renderDailyChart(priced, state.reportRange);
 }
 
 // ---------- settings ----------
+function resolveTheme(theme) {
+  if (theme === 'dark' || theme === 'light') return theme;
+  try {
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  } catch (e) { return 'light'; }
+}
+
+let themeMediaBound = false;
+function applyTheme(theme) {
+  state.settings.theme = theme;
+  const resolved = resolveTheme(theme);
+  document.documentElement.dataset.theme = resolved;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0b1220' : '#0f766e');
+  if (!themeMediaBound && window.matchMedia) {
+    themeMediaBound = true;
+    try {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if ((state.settings.theme || 'system') === 'system') applyTheme('system');
+      });
+    } catch (e) { /* ignore */ }
+  }
+}
+
+function renderCategoryRows(list) {
+  const box = $('category-rows');
+  if (!box) return;
+  const cats = normalizeCategories(list);
+  box.innerHTML = cats.map((c, i) => `<div class="cat-row" data-idx="${i}">
+    <input class="input cat-name" value="${esc(c.name)}" placeholder="نام دسته">
+    <input class="input cat-budget" type="number" inputmode="numeric" min="0" placeholder="بودجه (تومان)" value="${c.budget > 0 ? cleanNum(c.budget) : ''}">
+    <button type="button" class="icon-btn danger-text cat-remove" data-action="remove-category" data-idx="${i}" aria-label="حذف دسته">✕</button>
+  </div>`).join('');
+}
+
+function readCategoryRows() {
+  const rows = $$('#category-rows .cat-row');
+  const out = [];
+  for (const row of rows) {
+    const nameEl = row.querySelector('.cat-name');
+    const budgetEl = row.querySelector('.cat-budget');
+    const name = (nameEl && nameEl.value || '').trim();
+    const budget = num(budgetEl && budgetEl.value || '');
+    if (name) out.push({ name, budget: Math.max(0, Math.round(budget)) });
+  }
+  return normalizeCategories(out.length ? out : []);
+}
+
+function addCategoryRow() {
+  const input = $('new-category');
+  if (!input) return;
+  const name = input.value.trim();
+  if (!name) { showToast('نام دسته جدید را بنویسید.'); input.focus(); return; }
+  const cats = readCategoryRows();
+  if (cats.some(c => c.name === name)) { showToast('این دسته از قبل هست.'); return; }
+  cats.push({ name, budget: 0 });
+  renderCategoryRows(cats);
+  input.value = '';
+}
+
+function removeCategoryRow(idx) {
+  const cats = readCategoryRows();
+  if (idx < 0 || idx >= cats.length) return;
+  cats.splice(idx, 1);
+  renderCategoryRows(cats);
+}
+
+function refreshCategorySelect(selected) {
+  const sel = $('f-category');
+  if (!sel) return;
+  const names = [];
+  const seen = new Set();
+  const add = n => { const v = String(n || '').trim(); if (!v || seen.has(v)) return; seen.add(v); names.push(v); };
+  for (const c of state.settings.categories) add(c.name);
+  for (const p of state.purchases) add(p.category);
+  add(selected);
+  sel.innerHTML = '<option value="">بدون دسته</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  sel.value = selected && names.includes(selected) ? selected : '';
+}
+
 function fillSettingsForm() {
   $('set-budget').value = state.settings.budget > 0 ? cleanNum(state.settings.budget) : '';
   $('set-period').value = state.settings.periodStart || 'month';
+  const warnEl = $('set-warn');
+  if (warnEl) warnEl.value = state.settings.warnThreshold > 0 ? String(state.settings.warnThreshold) : '0';
+  const themeEl = $('set-theme');
+  if (themeEl) themeEl.value = state.settings.theme || 'system';
+  renderCategoryRows(state.settings.categories);
   const bs = $('backup-status');
   if (bs) bs.textContent = backupStatusText();
 }
@@ -415,9 +632,24 @@ async function saveSettings() {
   const period = $('set-period').value;
   const allowed = ['month', 'monthly', 'all'];
   const periodStart = allowed.includes(period) ? period : 'month';
+  const warnRaw = $('set-warn') ? $('set-warn').value.trim() : '';
+  let warn = warnRaw === '' ? 80 : Math.round(num(warnRaw));
+  if (!Number.isFinite(warn)) warn = 80;
+  warn = Math.min(100, Math.max(0, warn));
+  const themeEl = $('set-theme');
+  const theme = themeEl && ['system', 'light', 'dark'].includes(themeEl.value) ? themeEl.value : 'system';
+  const categories = readCategoryRows();
   await DB.setSetting('budget', Math.round(budget));
   await DB.setSetting('periodStart', periodStart);
-  state.settings = { budget: Math.round(budget), periodStart, lastBackupAt: state.settings.lastBackupAt || '' };
+  await DB.setSetting('warnThreshold', warn);
+  await DB.setSetting('theme', theme);
+  await DB.setSetting('categories', categories);
+  state.settings = {
+    ...state.settings,
+    budget: Math.round(budget), periodStart, warnThreshold: warn, theme, categories,
+    lastBackupAt: state.settings.lastBackupAt || '',
+  };
+  applyTheme(theme);
   renderHeader();
   showToast('تنظیمات ذخیره شد.');
 }
@@ -521,6 +753,7 @@ function openForm(id, opts = {}) {
     setVal('f-qty', cleanNum(prefill.qty));
     setVal('f-unit', prefill.unit);
     setVal('f-store', prefill.store);
+    refreshCategorySelect(prefill.category);
     setVal('f-unitprice', prefill.unitPrice > 0 ? cleanNum(prefill.unitPrice) : '');
     setVal('f-total', prefill.totalPrice > 0 ? cleanNum(prefill.totalPrice) : '');
     setVal('f-code', prefill.requestCode);
@@ -541,6 +774,7 @@ function openForm(id, opts = {}) {
     setVal('f-qty', '1');
     setVal('f-unit', '');
     setVal('f-store', '');
+    refreshCategorySelect('');
     setVal('f-unitprice', '');
     setVal('f-total', '');
     setVal('f-code', '');
@@ -603,6 +837,7 @@ async function completePurchase(id) {
   if (state.view === 'dashboard') renderDashboard();
   else if (state.view === 'list') renderList();
   else if (state.view === 'reports') renderReports();
+  refreshChrome();
 }
 
 function closeForm() {
@@ -782,15 +1017,29 @@ function renderOcrCard() {
   if (info.amountLabel === 'بزرگ‌ترین مبلغ') notes.push('برچسب مبلغ در عکس پیدا نشد؛ بزرگ‌ترین عدد معتبر پیشنهاد شده است.');
   else if (info.amountLabel) notes.push(`برچسب مبلغ در عکس: «${esc(info.amountLabel)}»`);
   const conflicts = ocrConflicts(info);
+  const hasHeader = info.total > 0 || !!info.store || !!info.date;
+  const items = Array.isArray(info.items) ? info.items : [];
+  const itemsHtml = items.length ? `<div class="ocr-items">
+      <div class="ocr-items-head">اقلام خوانده‌شده از فاکتور (${fmtNum(items.length)} مورد) — هر کدام را خواستید انتخاب کنید و به‌عنوان خرید جداگانه ثبت کنید:</div>
+      ${items.map((it, i) => `<label class="ocr-item">
+        <input type="checkbox" class="ocr-item-check" data-idx="${i}" checked>
+        <span class="ocr-item-name">${esc(it.name)}</span>
+        <span class="ocr-item-meta">${esc(fmtNum(it.qty))}${it.unit ? ' ' + esc(it.unit) : ''} × ${esc(fmtNum(it.unitPrice))} = <b>${esc(money(it.totalPrice))}</b></span>
+      </label>`).join('')}
+      <div class="ocr-actions" style="margin-top:6px;">
+        <button type="button" class="btn small" data-action="apply-ocr-items">ثبت اقلام انتخاب‌شده به‌عنوان خرید</button>
+      </div>
+    </div>` : '';
   card.innerHTML = `<div class="ocr-head"><span>پیشنهاد از عکس</span><span>📷</span></div>
     <div class="ocr-rows">${rows.join('')}</div>
     ${notes.length ? `<div class="ocr-note">${notes.join('<br>')}</div>` : ''}
     ${conflicts.length ? `<label class="ocr-replace"><input type="checkbox" id="ocr-replace"><span>جایگزینی مقادیر فعلی فرم (${esc(conflicts.join('، '))})</span></label>` : ''}
-    <div class="ocr-actions">
+    ${hasHeader ? `<div class="ocr-actions">
       <button type="button" class="btn small primary" data-action="apply-ocr">اعمال در فرم</button>
       <button type="button" class="btn small" data-action="dismiss-ocr">نادیده گرفتن</button>
     </div>
-    <div class="ocr-note">پس از اعمال، می‌توانید فیلدها را اصلاح کنید. خرید فقط با دکمه «ذخیره خرید» ثبت می‌شود.</div>
+    <div class="ocr-note">پس از اعمال، می‌توانید فیلدها را اصلاح کنید. خرید فقط با دکمه «ذخیره خرید» ثبت می‌شود.</div>` : ''}
+    ${itemsHtml}
     ${info.rawText ? `<details class="ocr-raw"><summary>متن خوانده‌شده از عکس</summary><pre>${esc(info.rawText.slice(0, 1200))}</pre></details>` : ''}`;
 }
 
@@ -818,9 +1067,10 @@ async function readPhotoForSuggestion(photo) {
       return;
     }
     const info = extractReceiptInfo(text);
-    const empty = !(info.total > 0) && !info.store && !info.date;
+    const items = extractReceiptItems(text);
+    const empty = !(info.total > 0) && !info.store && !info.date && !items.length;
     state.ocrBusy = false;
-    state.ocrSuggestion = { ...info, empty, photoId: photo.id };
+    state.ocrSuggestion = { ...info, items, empty, photoId: photo.id };
     renderOcrCard();
     const card = $('ocr-card');
     if (card && typeof card.scrollIntoView === 'function') {
@@ -881,6 +1131,80 @@ function applyOcrSuggestion() {
   state.ocrPhotoId = null;
   renderOcrCard();
   showToast('پیشنهادهای عکس در فرم قرار گرفت؛ لطفاً بررسی و در صورت نیاز اصلاح کنید.');
+}
+
+async function applyOcrItems() {
+  const info = state.ocrSuggestion;
+  if (!info || !Array.isArray(info.items) || !info.items.length) return;
+  const chosen = [];
+  $$('.ocr-item-check').forEach(box => {
+    const idx = Number(box.dataset.idx);
+    if (box.checked && info.items[idx]) chosen.push(info.items[idx]);
+  });
+  if (!chosen.length) { showToast('حداقل یک قلم را انتخاب کنید.'); return; }
+  try {
+    const now = nowIso();
+    const editingExisting = !!state.currentId;
+    const attachPhotos = !editingExisting && state.draftPhotos.length > 0;
+    const photos = attachPhotos ? state.draftPhotos.map(ph => ({ ...ph })) : [];
+    const store = info.store || ($('f-store') ? $('f-store').value.trim() : '');
+    const date = info.date || ($('f-date') ? $('f-date').value : '') || todayISO();
+    const category = $('f-category') ? $('f-category').value.trim() : '';
+    const status = $('f-status') && !$('f-status').checked ? 'pending' : 'done';
+    const saved = [];
+    for (let i = 0; i < chosen.length; i += 1) {
+      const it = chosen[i];
+      const rec = normalizePurchase({
+        id: newId('p'),
+        name: it.name,
+        qty: it.qty,
+        unit: it.unit || '',
+        store,
+        category,
+        unitPrice: it.unitPrice,
+        totalPrice: it.totalPrice,
+        date,
+        status,
+        source: 'photo',
+        photoCount: i === 0 ? photos.length : 0,
+        note: 'از اقلام فاکتور خوانده‌شده',
+        createdAt: now,
+        updatedAt: now,
+      });
+      await DB.put('purchases', rec);
+      saved.push(rec);
+    }
+    if (photos.length) {
+      const firstId = saved[0].id;
+      for (const ph of photos) {
+        await DB.put('photos', {
+          id: ph.id,
+          purchaseId: firstId,
+          kind: ph.kind === 'receipt' ? 'receipt' : 'invoice',
+          blob: ph.blob,
+          createdAt: ph.createdAt || now,
+        });
+      }
+    }
+    state.purchases.push(...saved);
+    sortPurchases();
+    refreshSuggestions();
+    resetOcrState();
+    if (attachPhotos) {
+      state.draftPhotos = [];
+      renderPhotos();
+    }
+    refreshChrome();
+    showToast(`${fmtNum(saved.length)} قلم به‌عنوان خرید ثبت شد.`);
+    if (!editingExisting) {
+      state.formDirty = false;
+      state.draftPhotos = [];
+      switchView('list');
+    }
+  } catch (err) {
+    console.error('ocr items save failed', err);
+    showToast('ثبت اقلام ممکن نشد.');
+  }
 }
 
 function openPhotoModal(id) {
@@ -1210,6 +1534,7 @@ async function saveForm(e) {
     qty,
     unit: $('f-unit').value.trim(),
     store: $('f-store').value.trim(),
+    category: $('f-category') ? $('f-category').value.trim() : '',
     unitPrice,
     totalPrice: total,
     requestCode: $('f-code').value.trim(),
@@ -1249,28 +1574,69 @@ async function saveForm(e) {
     resetOcrState();
     showToast(existing ? 'خرید ویرایش شد.' : 'خرید ذخیره شد.');
     switchView(state.returnView || 'dashboard');
+    refreshChrome();
   } catch (err) {
     console.error('save purchase failed', err);
     showToast('ذخیره‌سازی ممکن نشد. ممکن است فضای گوشی پر باشد.');
   }
 }
 
+function hideUndoBar() {
+  const bar = $('undo-bar');
+  if (bar) bar.classList.add('hidden');
+  if (state.undo.timer) { clearTimeout(state.undo.timer); state.undo.timer = null; }
+  state.undo.onUndo = null;
+}
+
+function showUndoBar(text, onUndo) {
+  const bar = $('undo-bar');
+  if (!bar) return;
+  if (state.undo.timer) clearTimeout(state.undo.timer);
+  state.undo.onUndo = onUndo;
+  const txt = $('undo-text');
+  if (txt) txt.textContent = text;
+  bar.classList.remove('hidden');
+  state.undo.timer = setTimeout(hideUndoBar, 8000);
+}
+
+async function undoDelete() {
+  const fn = state.undo.onUndo;
+  hideUndoBar();
+  if (fn) await fn();
+}
+
 function confirmDeleteCurrent() {
   const id = state.currentId;
   if (!id) return;
-  openConfirm('حذف این خرید؟', 'این خرید و همه عکس‌های آن حذف می‌شود. این کار برگشت‌پذیر نیست.', 'حذف', async () => {
+  openConfirm('حذف این خرید؟', 'این خرید و عکس‌های آن حذف می‌شود. تا چند ثانیه امکان برگرداندن دارید.', 'حذف', async () => {
     try {
+      const rec = state.purchases.find(p => p.id === id);
+      if (!rec) return;
+      const allPhotos = await DB.all('photos');
+      const removedPhotos = allPhotos.filter(ph => ph.purchaseId === id).map(ph => ({ ...ph }));
       await DB.del('purchases', id);
-      const photos = await DB.all('photos');
-      for (const ph of photos) {
-        if (ph.purchaseId === id) await DB.del('photos', ph.id);
-      }
+      for (const ph of removedPhotos) await DB.del('photos', ph.id);
       state.purchases = state.purchases.filter(p => p.id !== id);
       state.formDirty = false;
       state.currentId = null;
       state.draftPhotos = [];
-      showToast('خرید حذف شد.');
       switchView(state.returnView || 'dashboard');
+      refreshChrome();
+      showUndoBar('خرید حذف شد.', async () => {
+        try {
+          await DB.put('purchases', rec);
+          for (const ph of removedPhotos) await DB.put('photos', ph);
+          if (!state.purchases.some(p => p.id === rec.id)) state.purchases.push(rec);
+          sortPurchases();
+          refreshSuggestions();
+          renderCurrentView();
+          refreshChrome();
+          showToast('خرید برگردانده شد.');
+        } catch (err2) {
+          console.error(err2);
+          showToast('برگرداندن خرید ممکن نشد.');
+        }
+      });
     } catch (err) {
       console.error(err);
       showToast('حذف خرید ممکن نشد.');
@@ -1389,6 +1755,7 @@ async function commitImport() {
     }
     state.purchases.push(...saved);
     sortPurchases();
+    refreshChrome();
     const pendingCount = saved.filter(r => r.status === 'pending').length;
     state.pendingImport = null;
     closeModalEl($('modal-import'));
@@ -1443,6 +1810,54 @@ async function exportFilteredFlow() {
   } catch (err) {
     console.error('export filtered excel failed', err);
     showToast('خروجی اکسل ساخته نشد: ' + (err && err.message ? err.message : 'خطای نامشخص'));
+  }
+}
+
+async function exportPdfFlow() {
+  const bounds = reportBounds(state.reportRange);
+  const inRange = state.purchases.filter(p => {
+    if (bounds.start && p.date < bounds.start) return false;
+    if (bounds.end && p.date > bounds.end) return false;
+    return true;
+  });
+  if (!inRange.length) { showToast('خریدی در این بازه برای گزارش نیست.'); return; }
+  const priced = inRange.filter(p => p.totalPrice > 0);
+  const total = priced.reduce((s, p) => s + p.totalPrice, 0);
+  const avg = priced.length ? total / priced.length : 0;
+  const noPrice = inRange.filter(p => !(p.totalPrice > 0)).length;
+  const info = limitInfo();
+  let periodLabel = '';
+  if (info.budget > 0) {
+    periodLabel = 'دوره تنخواه: ' + (state.settings.periodStart === 'monthly'
+      ? 'ماه میلادی' : state.settings.periodStart === 'all' ? 'کل خریدها' : 'ماه شمسی');
+  }
+  const sorted = [...inRange].sort((a, b) =>
+    String(a.date || '').localeCompare(String(b.date || '')) ||
+    String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+  const html = buildReportHtml({
+    rangeLabel: bounds.label,
+    periodLabel,
+    generatedAt: formatJalali(todayISO(), 'long'),
+    total,
+    count: inRange.length,
+    avg,
+    noPrice,
+    budget: info.budget,
+    spent: info.spent,
+    remaining: info.remaining,
+    categories: categoryEntries(priced),
+    stores: groupSum(priced, p => normalizeFa(p.store || '').trim() || '__none', p => p.store || 'نامشخص')
+      .sort((a, b) => b.total - a.total).slice(0, 8),
+    purchases: sorted.map(p => ({ ...p, dateLabel: formatJalali(p.date, 'long') })),
+  });
+  try {
+    showToast('در حال ساخت PDF...');
+    const res = await printReportPdf(html, `tankhah-report-${dateStamp()}.pdf`);
+    if (res && res.native) showToast('فایل PDF آماده شد؛ آن را ذخیره یا ارسال کنید.');
+    else showToast('پنجره چاپ باز شد؛ «ذخیره به عنوان PDF» را انتخاب کنید.');
+  } catch (err) {
+    console.error('pdf export failed', err);
+    showToast('ساخت PDF ممکن نشد: ' + (err && err.message ? err.message : 'خطای نامشخص'));
   }
 }
 
@@ -1552,10 +1967,19 @@ async function applyBackupRestore(data) {
     const periodStart = ['month', 'monthly', 'all'].includes(rawPeriod) ? rawPeriod : 'month';
     const rawBackup = data.settings && data.settings.lastBackupAt;
     const lastBackupAt = rawBackup && Number.isFinite(new Date(rawBackup).getTime()) ? String(rawBackup) : '';
+    const rawWarn = Number(data.settings && data.settings.warnThreshold);
+    const warnThreshold = Number.isFinite(rawWarn) && rawWarn >= 0 && rawWarn <= 100 ? Math.round(rawWarn) : 80;
+    const rawTheme = data.settings && data.settings.theme;
+    const theme = ['system', 'light', 'dark'].includes(rawTheme) ? rawTheme : 'system';
+    const categories = normalizeCategories(data.settings && data.settings.categories);
     await DB.setSetting('budget', budget);
     await DB.setSetting('periodStart', periodStart);
     await DB.setSetting('lastBackupAt', lastBackupAt);
-    state.settings = { budget, periodStart, lastBackupAt };
+    await DB.setSetting('warnThreshold', warnThreshold);
+    await DB.setSetting('theme', theme);
+    await DB.setSetting('categories', categories);
+    state.settings = { budget, periodStart, lastBackupAt, warnThreshold, theme, categories };
+    applyTheme(theme);
     state.purchases = restoredPurchases;
     sortPurchases();
     refreshSuggestions();
@@ -1578,7 +2002,11 @@ function confirmClearAll() {
       await DB.clear('photos');
       await DB.clear('settings');
       state.purchases = [];
-      state.settings = { budget: 0, periodStart: 'month', lastBackupAt: '' };
+      state.settings = {
+        budget: 0, periodStart: 'month', lastBackupAt: '',
+        warnThreshold: 80, theme: 'system', categories: normalizeCategories(),
+      };
+      applyTheme('system');
       fillSettingsForm();
       renderHeader();
       showToast('همه داده‌ها حذف شد.');
@@ -1600,7 +2028,13 @@ function showAbout() {
     <p><b>نکته:</b> «به قیمت ...» قیمت کل است و «هر کیلو ...» یا «قیمت واحد ...» قیمت واحد را مشخص می‌کند.</p>
     <p>در مرورگر کامپیوتر، ثبت صوتی فعال نیست؛ از کادر «جمله را تایپ کنید» استفاده کنید تا همان تبدیل را ببینید.</p>
     <p><b>خواندن خودکار عکس فاکتور و فیش (اندروید):</b> بعد از گرفتن عکس یا انتخاب از گالری، متن عکس روی گوشی و بدون اینترنت خوانده می‌شود و مبلغ، فروشگاه و تاریخ به‌صورت پیشنهاد نشان داده می‌شوند. این پیشنهادها خودکار ذخیره نمی‌شوند؛ با زدن «اعمال در فرم» در فرم قرار می‌گیرند و شما قبل از ذخیره می‌توانید آن‌ها را بررسی و اصلاح کنید. دقت خواندن به کیفیت و نور عکس بستگی دارد؛ اگر مبلغ در عکس ریال باشد، پیشنهاد به تومان تبدیل می‌شود.</p>
-    <p><b>اکسل:</b> فایل ورود باید ستون‌های «نام خرید»، «واحد» و «کد درخواست خرید» داشته باشد. ردیف‌های بدون قیمت در انتظار تکمیل ثبت می‌شوند.</p>
+    <p><b>خواندن اقلام فاکتور:</b> بعد از خواندن عکس فاکتور، اگر نام کالاها و قیمت هر ردیف قابل تشخیص باشد، فهرست اقلام نشان داده می‌شود. هر قلمی را که خواستید انتخاب کنید و «ثبت اقلام انتخاب‌شده» را بزنید تا هر کدام به‌عنوان یک خرید جداگانه ثبت شود. دقت آن به کیفیت عکس بستگی دارد؛ همیشه فهرست را بررسی کنید.</p>
+    <p><b>دسته‌بندی و بودجه هر دسته:</b> در فرم ثبت خرید می‌توانید دسته‌بندی را انتخاب کنید. در تنظیمات، دسته‌ها و بودجه هر دسته را تعیین کنید. در گزارش، هزینه هر دسته با بودجه‌اش مقایسه می‌شود.</p>
+    <p><b>هشدار سقف تنخواه:</b> در تنظیمات تعیین کنید وقتی هزینه دوره به چند درصد تنخواه رسید هشدار نمایش داده شود (پیش‌فرض ۸۰٪). اگر عدد را ۰ بگذارید، هشدار خاموش می‌شود.</p>
+    <p><b>خروجی PDF گزارش:</b> در صفحه گزارش، با دکمه «خروجی PDF گزارش دوره»، از بازه انتخاب‌شده (امروز، این ماه یا همه) یک فایل PDF با خلاصه، دسته‌ها، فروشگاه‌ها و فهرست خریدها ساخته می‌شود.</p>
+    <p><b>برگرداندن حذف:</b> بعد از حذف یک خرید، تا ۸ ثانیه دکمه «برگرداندن» نمایش داده می‌شود و خرید و عکس‌های آن برمی‌گردند.</p>
+    <p><b>ویجت صفحه اصلی و حالت تیره:</b> در صفحه اصلی گوشی می‌توانید ویجت «تنخواه من» را اضافه کنید تا مانده، تنخواه و هزینه دوره را ببینید. حالت نمایش (روشن، تیره یا هماهنگ با گوشی) در تنظیمات انتخاب می‌شود.</p>
+    <p><b>اکسل:</b> فایل ورود باید ستون‌های «نام خرید»، «واحد» و «کد درخواست خرید» داشته باشد. ستون اختیاری «دسته‌بندی» هم خوانده و در خروجی اکسل نوشته می‌شود. ردیف‌های بدون قیمت در انتظار تکمیل ثبت می‌شوند.</p>
     <p><b>پشتیبان‌گیری:</b> داده‌ها و عکس‌ها فقط روی همین گوشی ذخیره می‌شوند. پیش از حذف برنامه یا تغییر گوشی، از «پشتیبان کامل» استفاده کنید.</p>`;
   openModal('modal-about');
 }
@@ -1646,6 +2080,11 @@ async function onDocumentClick(e) {
         break;
       case 'close-form': closeForm(); break;
       case 'save-settings': await saveSettings(); break;
+      case 'add-category': addCategoryRow(); break;
+      case 'remove-category': removeCategoryRow(Number(el.dataset.idx)); break;
+      case 'export-pdf': await exportPdfFlow(); break;
+      case 'undo-delete': await undoDelete(); break;
+      case 'apply-ocr-items': await applyOcrItems(); break;
       case 'export-excel': await exportExcelFlow(); break;
       case 'show-template': await templateFlow(); break;
       case 'export-json': await exportJsonFlow(); break;
@@ -1728,23 +2167,31 @@ function registerServiceWorker() {
 
 async function init() {
   try {
-    const [purchases, budget, period, lastBackupAt] = await Promise.all([
+    const [purchases, budget, period, lastBackupAt, warnThreshold, theme, categories] = await Promise.all([
       DB.all('purchases'),
       DB.getSetting('budget', 0),
       DB.getSetting('periodStart', 'month'),
       DB.getSetting('lastBackupAt', ''),
+      DB.getSetting('warnThreshold', 80),
+      DB.getSetting('theme', 'system'),
+      DB.getSetting('categories', null),
     ]);
     state.purchases = purchases.map(normalizePurchase);
     sortPurchases();
+    const wt = Number(warnThreshold);
     state.settings = {
       budget: Math.max(0, Number(budget) || 0),
       periodStart: ['month', 'monthly', 'all'].includes(period) ? period : 'month',
       lastBackupAt: lastBackupAt && Number.isFinite(new Date(lastBackupAt).getTime()) ? String(lastBackupAt) : '',
+      warnThreshold: Number.isFinite(wt) && wt >= 0 && wt <= 100 ? Math.round(wt) : 80,
+      theme: ['system', 'light', 'dark'].includes(theme) ? theme : 'system',
+      categories: normalizeCategories(categories),
     };
   } catch (err) {
     console.error('init db failed', err);
     showToast('خطا در باز کردن دیتابیس محلی.');
   }
+  applyTheme(state.settings.theme || 'system');
   setSpeechHandlers(speechHandlers);
   bindEvents();
   switchView('dashboard');

@@ -37,6 +37,8 @@
         <div class="progress"><div class="progress-bar" id="dash-progress"></div></div>
       </div>
 
+      <div id="limit-alert" class="limit-alert hidden"></div>
+
       <div id="backup-alert" class="backup-alert hidden"></div>
 
       <div class="quick-actions">
@@ -76,6 +78,11 @@
           <option value="pending">در انتظار تکمیل</option>
         </select>
       </div>
+      <div class="search-row">
+        <select id="filter-category" class="input select">
+          <option value="all">همه دسته‌ها</option>
+        </select>
+      </div>
       <div class="list-summary" id="list-summary"></div>
       <button type="button" class="btn small export-filtered-btn" data-action="export-filtered">📤 خروجی اکسل از فهرست فعلی</button>
       <div id="purchase-list" class="card-list"></div>
@@ -90,6 +97,11 @@
       </div>
       <div class="report-cards" id="report-summary"></div>
       <div class="list-summary" id="report-note"></div>
+      <button type="button" class="btn export-filtered-btn" data-action="export-pdf">📄 خروجی PDF گزارش دوره</button>
+      <div class="panel">
+        <h3>هزینه بر اساس دسته‌بندی و بودجه</h3>
+        <div id="report-categories" class="bars"></div>
+      </div>
       <div class="panel">
         <h3>هزینه بر اساس فروشگاه</h3>
         <div id="report-stores" class="bars"></div>
@@ -122,6 +134,33 @@
             <option value="month">ابتدای هر ماه شمسی</option>
             <option value="monthly">ابتدای هر ماه میلادی</option>
             <option value="all">کل خریدها (بدون محدودیت دوره)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>هشدار وقتی هزینه به این درصد تنخواه رسید (٪) — ۰ یعنی خاموش</span>
+          <input type="number" inputmode="numeric" min="0" max="100" step="5" id="set-warn" class="input" placeholder="80">
+        </label>
+        <button class="btn primary" data-action="save-settings">ذخیره تنظیمات</button>
+      </div>
+
+      <div class="panel">
+        <h3>دسته‌بندی‌ها و بودجه هر دسته</h3>
+        <div id="category-rows" class="cat-rows"></div>
+        <div class="cat-add-row">
+          <input type="text" id="new-category" class="input" placeholder="نام دسته جدید">
+          <button type="button" class="btn small" data-action="add-category">افزودن</button>
+        </div>
+        <button class="btn primary" data-action="save-settings">ذخیره تنظیمات</button>
+      </div>
+
+      <div class="panel">
+        <h3>نمایش</h3>
+        <label class="field">
+          <span>حالت تیره</span>
+          <select id="set-theme" class="input select">
+            <option value="system">هماهنگ با گوشی</option>
+            <option value="light">روشن</option>
+            <option value="dark">تیره</option>
           </select>
         </label>
         <button class="btn primary" data-action="save-settings">ذخیره تنظیمات</button>
@@ -191,6 +230,12 @@
             <span>فروشگاه / فروشنده</span>
             <input class="input" id="f-store" list="store-list" placeholder="مثلا فروشگاه رفاه">
             <datalist id="store-list"></datalist>
+          </label>
+          <label class="field span-2">
+            <span>دسته‌بندی</span>
+            <select class="input select" id="f-category">
+              <option value="">بدون دسته</option>
+            </select>
           </label>
           <label class="field">
             <span>قیمت واحد (تومان)</span>
@@ -348,6 +393,11 @@
 </div>
 
 <input type="file" id="json-input" accept=".json,application/json" hidden>
+
+<div id="undo-bar" class="undo-bar hidden">
+  <span id="undo-text">خرید حذف شد.</span>
+  <button type="button" class="btn small primary" data-action="undo-delete">برگرداندن</button>
+</div>
 
 <div id="toast" class="toast hidden"></div>
 

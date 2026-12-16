@@ -1760,6 +1760,7 @@
     store: ["\u0641\u0631\u0648\u0634\u06AF\u0627\u0647 \u062E\u0631\u06CC\u062F", "\u0646\u0627\u0645 \u0641\u0631\u0648\u0634\u06AF\u0627\u0647", "\u0641\u0631\u0648\u0634\u06AF\u0627\u0647", "\u0641\u0631\u0648\u0634\u0646\u062F\u0647", "\u0645\u063A\u0627\u0632\u0647", "\u062A\u0627\u0645\u06CC\u0646 \u06A9\u0646\u0646\u062F\u0647"],
     unitPrice: ["\u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F", "\u0642\u06CC\u0645\u062A \u0647\u0631 \u0648\u0627\u062D\u062F", "\u0646\u0631\u062E \u0648\u0627\u062D\u062F", "\u0646\u0631\u062E", "\u0642\u06CC\u0645\u062A \u0647\u0631 \u06A9\u06CC\u0644\u0648"],
     total: ["\u0642\u06CC\u0645\u062A \u06A9\u0644 \u062E\u0631\u06CC\u062F", "\u0642\u06CC\u0645\u062A \u06A9\u0644", "\u0642\u06CC\u0645\u062A \u062E\u0631\u06CC\u062F", "\u0645\u0628\u0644\u063A \u06A9\u0644", "\u0645\u0628\u0644\u063A \u062E\u0631\u06CC\u062F", "\u062C\u0645\u0639 \u06A9\u0644", "\u0642\u06CC\u0645\u062A", "\u0645\u0628\u0644\u063A", "\u062C\u0645\u0639"],
+    category: ["\u062F\u0633\u062A\u0647 \u0628\u0646\u062F\u06CC", "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", "\u062F\u0633\u062A\u0647", "\u06AF\u0631\u0648\u0647", "\u06AF\u0631\u0648\u0647 \u062E\u0631\u06CC\u062F", "\u062F\u0633\u062A\u0647 \u062E\u0631\u06CC\u062F"],
     note: ["\u062A\u0648\u0636\u06CC\u062D\u0627\u062A", "\u062A\u0648\u0636\u06CC\u062D", "\u06CC\u0627\u062F\u062F\u0627\u0634\u062A", "\u0634\u0631\u062D"],
     date: ["\u062A\u0627\u0631\u06CC\u062E \u062E\u0631\u06CC\u062F", "\u062A\u0627\u0631\u06CC\u062E \u0634\u0645\u0633\u06CC", "\u062A\u0627\u0631\u06CC\u062E"],
     status: ["\u0648\u0636\u0639\u06CC\u062A", "\u0648\u0636\u0639\u06CC\u062A \u062E\u0631\u06CC\u062F", "\u0648\u0636\u0639\u06CC\u062A \u062A\u06A9\u0645\u06CC\u0644"]
@@ -1912,6 +1913,7 @@
       const requestCode = cellText(getCell(row, "code"));
       const store = cellText(getCell(row, "store"));
       const note = cellText(getCell(row, "note"));
+      const category = cellText(getCell(row, "category"));
       let qty = parseNumberCell(getCell(row, "qty"));
       if (!(qty > 0)) qty = 1;
       let total = parseNumberCell(getCell(row, "total"));
@@ -1927,6 +1929,7 @@
         qty,
         unit,
         store,
+        category,
         unitPrice,
         totalPrice: total,
         requestCode,
@@ -1982,6 +1985,7 @@
     const headers = [
       "\u0631\u062F\u06CC\u0641",
       "\u0646\u0627\u0645 \u062E\u0631\u06CC\u062F",
+      "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC",
       "\u062A\u0639\u062F\u0627\u062F",
       "\u0648\u0627\u062D\u062F",
       "\u0641\u0631\u0648\u0634\u06AF\u0627\u0647",
@@ -2004,6 +2008,7 @@
     const rows = sorted.map((p, i) => [
       i + 1,
       p.name || "",
+      p.category || "",
       Number(p.qty) || 0,
       p.unit || "",
       p.store || "",
@@ -2022,6 +2027,7 @@
     ws["!cols"] = [
       { wch: 6 },
       { wch: 24 },
+      { wch: 14 },
       { wch: 8 },
       { wch: 10 },
       { wch: 20 },
@@ -2046,12 +2052,13 @@
   }
   function buildImportTemplate() {
     const X = getXLSX();
-    const headers = ["\u0646\u0627\u0645 \u062E\u0631\u06CC\u062F", "\u0648\u0627\u062D\u062F", "\u06A9\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u062E\u0631\u06CC\u062F", "\u062A\u0639\u062F\u0627\u062F", "\u0641\u0631\u0648\u0634\u06AF\u0627\u0647", "\u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F", "\u0642\u06CC\u0645\u062A \u06A9\u0644 \u062E\u0631\u06CC\u062F", "\u062A\u0627\u0631\u06CC\u062E \u062E\u0631\u06CC\u062F", "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A"];
+    const headers = ["\u0646\u0627\u0645 \u062E\u0631\u06CC\u062F", "\u0648\u0627\u062D\u062F", "\u06A9\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u062E\u0631\u06CC\u062F", "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", "\u062A\u0639\u062F\u0627\u062F", "\u0641\u0631\u0648\u0634\u06AF\u0627\u0647", "\u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F", "\u0642\u06CC\u0645\u062A \u06A9\u0644 \u062E\u0631\u06CC\u062F", "\u062A\u0627\u0631\u06CC\u062E \u062E\u0631\u06CC\u062F", "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A"];
     const ws = X.utils.aoa_to_sheet([headers]);
     ws["!cols"] = [
       { wch: 24 },
       { wch: 12 },
       { wch: 18 },
+      { wch: 14 },
       { wch: 8 },
       { wch: 20 },
       { wch: 16 },
@@ -2065,7 +2072,7 @@
       ["\u0631\u0627\u0647\u0646\u0645\u0627\u06CC \u0641\u0627\u06CC\u0644 \u0648\u0631\u0648\u062F \u0627\u06A9\u0633\u0644 - \u062A\u0646\u062E\u0648\u0627\u0647 \u0645\u0646"],
       [""],
       ["\u0633\u062A\u0648\u0646\u200C\u0647\u0627\u06CC \u0627\u0635\u0644\u06CC: \u0646\u0627\u0645 \u062E\u0631\u06CC\u062F\u060C \u0648\u0627\u062D\u062F\u060C \u06A9\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u062E\u0631\u06CC\u062F"],
-      ["\u0633\u062A\u0648\u0646\u200C\u0647\u0627\u06CC \u0627\u062E\u062A\u06CC\u0627\u0631\u06CC: \u062A\u0639\u062F\u0627\u062F\u060C \u0641\u0631\u0648\u0634\u06AF\u0627\u0647\u060C \u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F\u060C \u0642\u06CC\u0645\u062A \u06A9\u0644 \u062E\u0631\u06CC\u062F\u060C \u062A\u0627\u0631\u06CC\u062E \u062E\u0631\u06CC\u062F\u060C \u062A\u0648\u0636\u06CC\u062D\u0627\u062A"],
+      ["\u0633\u062A\u0648\u0646\u200C\u0647\u0627\u06CC \u0627\u062E\u062A\u06CC\u0627\u0631\u06CC: \u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC\u060C \u062A\u0639\u062F\u0627\u062F\u060C \u0641\u0631\u0648\u0634\u06AF\u0627\u0647\u060C \u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F\u060C \u0642\u06CC\u0645\u062A \u06A9\u0644 \u062E\u0631\u06CC\u062F\u060C \u062A\u0627\u0631\u06CC\u062E \u062E\u0631\u06CC\u062F\u060C \u062A\u0648\u0636\u06CC\u062D\u0627\u062A"],
       [""],
       ["\u06F1) \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0631\u0627 \u062F\u0631 \u0634\u06CC\u062A \xAB\u0648\u0631\u0648\u062F\xBB \u0648 \u0632\u06CC\u0631 \u0647\u0645\u06CC\u0646 \u0633\u0631\u0633\u062A\u0648\u0646\u200C\u0647\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F."],
       ["\u06F2) \u0631\u062F\u06CC\u0641\u200C\u0647\u0627\u06CC\u06CC \u06A9\u0647 \u0642\u06CC\u0645\u062A \u06A9\u0644 \u062E\u0631\u06CC\u062F \u0622\u0646\u200C\u0647\u0627 \u062E\u0627\u0644\u06CC \u06CC\u0627 \u0635\u0641\u0631 \u0628\u0627\u0634\u062F\u060C \xAB\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u06A9\u0645\u06CC\u0644\xBB \u062B\u0628\u062A \u0645\u06CC\u200C\u0634\u0648\u0646\u062F."],
@@ -2075,9 +2082,9 @@
       ["\u06F6) \u0631\u062F\u06CC\u0641\u200C\u0647\u0627\u06CC \u062A\u06A9\u0631\u0627\u0631\u06CC (\u0646\u0627\u0645 \u062E\u0631\u06CC\u062F + \u0648\u0627\u062D\u062F + \u06A9\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u062E\u0631\u06CC\u062F \u06CC\u06A9\u0633\u0627\u0646) \u0647\u0646\u06AF\u0627\u0645 \u0648\u0631\u0648\u062F \u0642\u0627\u0628\u0644 \u0631\u062F \u06A9\u0631\u062F\u0646 \u0647\u0633\u062A\u0646\u062F."],
       [""],
       ["\u0646\u0645\u0648\u0646\u0647 \u0631\u062F\u06CC\u0641 \u0628\u0631\u0627\u06CC \u062F\u0631\u06A9 \u0628\u0647\u062A\u0631 (\u0627\u06CC\u0646 \u0631\u062F\u06CC\u0641\u200C\u0647\u0627 \u0631\u0627 \u062F\u0631 \u0634\u06CC\u062A \xAB\u0648\u0631\u0648\u062F\xBB \u0648\u0627\u0631\u062F \u0646\u06A9\u0646\u06CC\u062F):"],
-      ["\u0646\u0627\u0645 \u062E\u0631\u06CC\u062F", "\u0648\u0627\u062D\u062F", "\u06A9\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u062E\u0631\u06CC\u062F", "\u062A\u0639\u062F\u0627\u062F", "\u0641\u0631\u0648\u0634\u06AF\u0627\u0647", "\u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F", "\u0642\u06CC\u0645\u062A \u06A9\u0644 \u062E\u0631\u06CC\u062F", "\u062A\u0627\u0631\u06CC\u062E \u062E\u0631\u06CC\u062F", "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A"],
-      ["\u0633\u06CC\u0628 \u062F\u0631\u062E\u062A\u06CC", "\u06A9\u06CC\u0644\u0648", "1234", "2", "\u0641\u0631\u0648\u0634\u06AF\u0627\u0647 \u0631\u0641\u0627\u0647", "25000", "50000", "\u06F1\u06F4\u06F0\u06F5/\u06F0\u06F9/\u06F2\u06F4", "\u062E\u0631\u06CC\u062F \u0647\u0641\u062A\u06AF\u06CC"],
-      ["\u0634\u06CC\u0631", "\u0628\u0633\u062A\u0647", "1235", "", "", "", "", "", "\u0628\u0639\u062F \u0627\u0632 \u062E\u0631\u06CC\u062F \u062A\u06A9\u0645\u06CC\u0644 \u0634\u0648\u062F"]
+      ["\u0646\u0627\u0645 \u062E\u0631\u06CC\u062F", "\u0648\u0627\u062D\u062F", "\u06A9\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u062E\u0631\u06CC\u062F", "\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC", "\u062A\u0639\u062F\u0627\u062F", "\u0641\u0631\u0648\u0634\u06AF\u0627\u0647", "\u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F", "\u0642\u06CC\u0645\u062A \u06A9\u0644 \u062E\u0631\u06CC\u062F", "\u062A\u0627\u0631\u06CC\u062E \u062E\u0631\u06CC\u062F", "\u062A\u0648\u0636\u06CC\u062D\u0627\u062A"],
+      ["\u0633\u06CC\u0628 \u062F\u0631\u062E\u062A\u06CC", "\u06A9\u06CC\u0644\u0648", "1234", "\u062E\u0648\u0631\u0627\u06A9\u06CC", "2", "\u0641\u0631\u0648\u0634\u06AF\u0627\u0647 \u0631\u0641\u0627\u0647", "25000", "50000", "\u06F1\u06F4\u06F0\u06F5/\u06F0\u06F9/\u06F2\u06F4", "\u062E\u0631\u06CC\u062F \u0647\u0641\u062A\u06AF\u06CC"],
+      ["\u0634\u06CC\u0631", "\u0628\u0633\u062A\u0647", "1235", "\u062E\u0648\u0631\u0627\u06A9\u06CC", "", "", "", "", "", "\u0628\u0639\u062F \u0627\u0632 \u062E\u0631\u06CC\u062F \u062A\u06A9\u0645\u06CC\u0644 \u0634\u0648\u062F"]
     ]);
     const out = X.write(wb, { bookType: "xlsx", type: "array" });
     return out instanceof ArrayBuffer ? out : new Uint8Array(out).buffer;
@@ -3222,6 +3229,123 @@
       rawText: original
     };
   }
+  var ITEM_SKIP_RE = /(?:جمع|مبلغ|قابل\s+پرداخت|پرداخت|بدهی|مانده|تخفیف|مالیات|عوارض|کرایه|اجرت|نقدی|کارت|تراکنش|موجودی|فاکتور|رسید|فیش|صورت\s*حساب|صورتحساب|تاریخ|ساعت|تلفن|موبایل|آدرس|شعبه|صندوق|شماره|\bکد\b|شناسه|اقتصادی|پستی|خریدار|مشتری|فروشنده|فروشگاه|ایمیل|www|اینستاگرام|تلگرام|بانک|حساب|سفارش|پیگیری|مرجع|ردیف|شرح\s+کالا|نام\s+کالا|قیمت\s+واحد|قیمت\s+کل|تعداد|واحد|کالا|اقلام|جزئیات|مشخصات|پذیرنده|پایانه|عابربانک)/i;
+  var ITEM_HEADER_RE = /^(?:ردیف|شرح|نام\s+کالا|کالا|تعداد|واحد|قیمت|مبلغ|جمع|اقلام|جزئیات)/;
+  var ITEM_UNIT_RE = /(کیلوگرم|کیلو|گرم|عدد|بسته|لیتر|متر|کارتن|جعبه|دستگاه|جلد|شانه|بطری|قوطی|کیسه|حلقه|ورق|تخته|جفت|عددی)/;
+  function itemKey(name, total) {
+    return cleanLine(name).replace(/\s+/g, " ").toLowerCase() + "|" + Math.round(total);
+  }
+  function extractReceiptItems(rawText) {
+    const lines = normalizeLines(String(rawText || ""));
+    const items = [];
+    const seen = /* @__PURE__ */ new Set();
+    if (!lines.length) return items;
+    const numbersOf = (lineText) => {
+      const out = [];
+      const masked = maskNonAmount(lineText);
+      NUMBER_RE.lastIndex = 0;
+      let m;
+      while ((m = NUMBER_RE.exec(masked)) !== null) {
+        const raw = m[0];
+        const val = parseAmountToken(raw);
+        if (!(val > 0)) continue;
+        const start = m.index;
+        const end = start + raw.length;
+        const before = lineText.slice(Math.max(0, start - 14), start);
+        const after = lineText.slice(end, end + 14);
+        const wordB = (before.match(CURRENCY_RE) || [""])[0];
+        const wordA = (after.match(CURRENCY_RE) || [""])[0];
+        const isRial = RIAL_RE.test(wordB) || RIAL_RE.test(wordA);
+        out.push({ raw, val, start, end, toman: isRial ? val * 0.1 : val });
+      }
+      return out;
+    };
+    const addItem = (nameRaw, nums, lineForUnit) => {
+      if (items.length >= 25) return;
+      let name = cleanLine(nameRaw).replace(/^[\d\s.\-–—•*#|]+/, "").replace(/[:：\-–—|]+$/g, "").replace(/\s{2,}/g, " ").trim();
+      if (!name || name.length < 2 || name.length > 60) return;
+      if (!/[\u0600-\u06FFA-Za-z]{2,}/.test(name)) return;
+      if (ITEM_SKIP_RE.test(name)) return;
+      if (DOC_TITLES_RE.test(name)) return;
+      const vals = nums.filter((n) => n.toman >= 100 && n.toman <= 1e12);
+      if (!vals.length) return;
+      let qty = 1;
+      let total = 0;
+      let unitPrice = 0;
+      const isSmallInt = (n) => Number.isInteger(n.val) && n.val >= 1 && n.val <= 1e3 && !hasGroupSeparator(n.raw);
+      if (vals.length === 1) {
+        total = vals[0].toman;
+      } else if (vals.length === 2) {
+        const [a, b] = vals;
+        if (isSmallInt(a) && a.val * 1e3 <= b.toman) {
+          qty = a.val;
+          total = b.toman;
+          unitPrice = total / qty;
+        } else if (isSmallInt(b) && b.val * 1e3 <= a.toman) {
+          qty = b.val;
+          total = a.toman * b.val;
+          unitPrice = a.toman;
+        } else {
+          total = b.toman;
+          if (a.toman > 0 && a.toman < total) unitPrice = a.toman;
+        }
+      } else {
+        total = vals[vals.length - 1].toman;
+        for (const c of vals.slice(0, -1)) {
+          if (isSmallInt(c) && c.toman * 1e3 <= total * 1.05) {
+            qty = c.val;
+            break;
+          }
+        }
+        unitPrice = qty > 0 ? total / qty : total;
+      }
+      total = Math.round(total);
+      if (!(total >= 100) || total > 1e12) return;
+      if (!(qty > 0)) qty = 1;
+      if (!(unitPrice > 0)) unitPrice = total / qty;
+      unitPrice = Math.round(unitPrice * 100) / 100;
+      const unitMatch = ITEM_UNIT_RE.exec(lineForUnit || "");
+      const unit = unitMatch ? unitMatch[1] : "";
+      const key = itemKey(name, total);
+      if (seen.has(key)) return;
+      seen.add(key);
+      items.push({
+        name: name.slice(0, 60),
+        qty,
+        unit,
+        unitPrice,
+        totalPrice: total
+      });
+    };
+    for (let li = 0; li < lines.length; li += 1) {
+      const line = lines[li];
+      if (!line || line.length < 3) continue;
+      if (ITEM_HEADER_RE.test(line) && !/\d{3,}/.test(line)) continue;
+      if (ITEM_SKIP_RE.test(line)) continue;
+      let nums = numbersOf(line);
+      let nameSource = line;
+      let unitLine = line;
+      if (!nums.length) {
+        if (!/[\u0600-\u06FFA-Za-z]{2,}/.test(line)) continue;
+        const next = lines[li + 1];
+        if (!next || !isValueOnlyLine(next)) continue;
+        const nextNums = numbersOf(next);
+        if (!nextNums.length) continue;
+        nums = nextNums;
+        nameSource = line;
+        unitLine = line + " " + next;
+      }
+      if (!nums.length) continue;
+      const cut = nums[0].start;
+      let name = nameSource.slice(0, cut).trim();
+      if (!name || !/[\u0600-\u06FFA-Za-z]{2,}/.test(name)) {
+        name = nameSource.replace(NUMBER_RE, " ").replace(/(?:ریال|تومان|تومن|IRR|IRT)/gi, " ").replace(/\s+/g, " ").trim();
+      }
+      if (name && ITEM_UNIT_RE.test(name) && name.replace(ITEM_UNIT_RE, "").replace(/\s+/g, "").length < 2) continue;
+      addItem(name, nums, unitLine);
+    }
+    return items;
+  }
 
   // src/ocr.js
   var ReceiptOcr = registerPlugin("ReceiptOcr");
@@ -3234,12 +3358,207 @@
     return String(res && res.text || "");
   }
 
+  // src/categories.js
+  var DEFAULT_CATEGORIES = ["\u062E\u0648\u0631\u0627\u06A9\u06CC", "\u062D\u0645\u0644\u200C\u0648\u0646\u0642\u0644", "\u0627\u062F\u0627\u0631\u06CC", "\u0646\u0638\u0627\u0641\u062A", "\u0645\u0647\u0645\u0627\u0646\u06CC", "\u062A\u0639\u0645\u06CC\u0631\u0627\u062A", "\u0633\u0627\u06CC\u0631"];
+  function normalizeCategories(raw) {
+    const list = [];
+    const seen = /* @__PURE__ */ new Set();
+    const add = (name, budget) => {
+      const n = String(name == null ? "" : name).replace(/\s+/g, " ").trim().slice(0, 40);
+      if (!n) return;
+      const key = n.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      const b = Number(budget);
+      list.push({ name: n, budget: Number.isFinite(b) && b > 0 ? Math.round(b) : 0 });
+    };
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (typeof item === "string") add(item, 0);
+        else if (item && typeof item === "object") add(item.name, item.budget);
+      }
+    }
+    if (!list.length) {
+      for (const n of DEFAULT_CATEGORIES) add(n, 0);
+    }
+    return list;
+  }
+
+  // src/widget.js
+  init_dist();
+  var TankhahWidget = registerPlugin("TankhahWidget");
+  function isWidgetSupported() {
+    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+  }
+  async function updateHomeWidget(data) {
+    if (!isWidgetSupported()) return;
+    try {
+      await TankhahWidget.update(data || {});
+    } catch (err) {
+      console.warn("widget update failed", err);
+    }
+  }
+
+  // src/pdf.js
+  init_dist();
+  var ReportPdf = registerPlugin("ReportPdf");
+  var faNum = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 });
+  function fmt(n) {
+    const v = Math.round(Number(n) || 0);
+    return faNum.format(Number.isFinite(v) ? v : 0);
+  }
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[c]);
+  }
+  function barRows(rows, showBudget) {
+    if (!rows.length) return '<div class="empty">\u062F\u0627\u062F\u0647\u200C\u0627\u06CC \u0628\u0631\u0627\u06CC \u0646\u0645\u0627\u06CC\u0634 \u0646\u06CC\u0633\u062A.</div>';
+    const max = Math.max(...rows.map((r) => r.total), 1);
+    return rows.map((r) => {
+      const pct = Math.max(3, Math.min(100, Math.round(r.total / max * 100)));
+      const over = showBudget && r.budget > 0 && r.total > r.budget;
+      let sub = "";
+      if (showBudget && r.budget > 0) {
+        const left = r.budget - r.total;
+        sub = `<div class="sub">\u0628\u0648\u062F\u062C\u0647: ${fmt(r.budget)} \u062A\u0648\u0645\u0627\u0646 \u2022 ${left >= 0 ? "\u0645\u0627\u0646\u062F\u0647: " + fmt(left) : "\u0628\u06CC\u0634 \u0627\u0632 \u0628\u0648\u062F\u062C\u0647: " + fmt(Math.abs(left))} \u062A\u0648\u0645\u0627\u0646</div>`;
+      }
+      return `<div class="bar">
+      <div class="bar-top"><span>${esc(r.label)}</span><b>${fmt(r.total)} \u062A\u0648\u0645\u0627\u0646</b></div>
+      <div class="track"><div class="fill${over ? " over" : ""}" style="width:${pct}%"></div></div>
+      ${sub}
+    </div>`;
+    }).join("");
+  }
+  function buildReportHtml(data) {
+    const rows = data.purchases.map((p, i) => `<tr>
+    <td>${fmt(i + 1)}</td>
+    <td>${esc(p.name)}</td>
+    <td>${esc(p.category || "\u0628\u062F\u0648\u0646 \u062F\u0633\u062A\u0647")}</td>
+    <td>${fmt(p.qty)} ${esc(p.unit || "")}</td>
+    <td>${esc(p.store || "\u2014")}</td>
+    <td>${esc(p.dateLabel || "")}</td>
+    <td class="num">${p.totalPrice > 0 ? fmt(p.totalPrice) : "\u2014"}</td>
+  </tr>`).join("");
+    const budgetLine = data.budget > 0 ? `<div class="budget">
+        <span>\u062A\u0646\u062E\u0648\u0627\u0647 \u062F\u0648\u0631\u0647: <b>${fmt(data.budget)} \u062A\u0648\u0645\u0627\u0646</b></span>
+        <span>\u0647\u0632\u06CC\u0646\u0647 \u062F\u0648\u0631\u0647: <b>${fmt(data.spent)} \u062A\u0648\u0645\u0627\u0646</b></span>
+        <span>\u0645\u0627\u0646\u062F\u0647 \u062A\u0646\u062E\u0648\u0627\u0647: <b>${fmt(data.remaining)} \u062A\u0648\u0645\u0627\u0646</b></span>
+      </div>` : "";
+    return `<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>\u06AF\u0632\u0627\u0631\u0634 \u062A\u0646\u062E\u0648\u0627\u0647 \u0645\u0646</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Tahoma, "Vazirmatn", "Segoe UI", sans-serif; direction: rtl; color: #0f172a; font-size: 11px; line-height: 1.7; margin: 0; }
+  h1 { font-size: 18px; margin: 0 0 2px; color: #0f766e; }
+  .head { border-bottom: 2px solid #0f766e; padding-bottom: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+  .head .meta { font-size: 10px; color: #475569; }
+  h2 { font-size: 13px; margin: 14px 0 6px; color: #0f766e; border-right: 3px solid #0f766e; padding-right: 6px; }
+  .cards { display: flex; gap: 8px; }
+  .card { flex: 1; border: 1px solid #dbe3ea; border-radius: 8px; padding: 7px 9px; background: #f8fafc; }
+  .card .n { font-size: 14px; font-weight: bold; }
+  .card .l { font-size: 9px; color: #64748b; }
+  .budget { display: flex; gap: 14px; flex-wrap: wrap; border: 1px solid #dbe3ea; border-radius: 8px; padding: 7px 9px; margin-top: 8px; background: #f0fdfa; }
+  .bar { margin-bottom: 7px; }
+  .bar-top { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; }
+  .track { height: 6px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 2px; }
+  .fill { height: 100%; background: #0f766e; border-radius: 99px; }
+  .fill.over { background: #dc2626; }
+  .sub { font-size: 9px; color: #64748b; margin-top: 2px; }
+  .empty { color: #64748b; font-size: 10px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  th, td { border: 1px solid #dbe3ea; padding: 4px 5px; text-align: right; font-size: 10px; }
+  th { background: #0f766e; color: #fff; font-weight: bold; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  td.num { text-align: left; direction: ltr; white-space: nowrap; }
+  .note { font-size: 9px; color: #64748b; margin-top: 6px; }
+  .foot { margin-top: 10px; font-size: 9px; color: #64748b; border-top: 1px solid #dbe3ea; padding-top: 5px; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div>
+      <h1>\u06AF\u0632\u0627\u0631\u0634 \u0647\u0632\u06CC\u0646\u0647\u200C\u0647\u0627\u06CC \u062A\u0646\u062E\u0648\u0627\u0647</h1>
+      <div class="meta">\u0628\u0627\u0632\u0647: ${esc(data.rangeLabel)}${data.periodLabel ? " \u2014 " + esc(data.periodLabel) : ""}</div>
+    </div>
+    <div class="meta">\u062A\u0646\u062E\u0648\u0627\u0647 \u0645\u0646 \u2022 ${esc(data.generatedAt)}</div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="n">${fmt(data.total)}</div><div class="l">\u062C\u0645\u0639 \u0647\u0632\u06CC\u0646\u0647 (\u062A\u0648\u0645\u0627\u0646)</div></div>
+    <div class="card"><div class="n">${fmt(data.count)}</div><div class="l">\u062A\u0639\u062F\u0627\u062F \u062E\u0631\u06CC\u062F</div></div>
+    <div class="card"><div class="n">${fmt(data.avg)}</div><div class="l">\u0645\u06CC\u0627\u0646\u06AF\u06CC\u0646 \u0647\u0631 \u062E\u0631\u06CC\u062F (\u062A\u0648\u0645\u0627\u0646)</div></div>
+  </div>
+  ${budgetLine}
+
+  <h2>\u0647\u0632\u06CC\u0646\u0647 \u0628\u0631 \u0627\u0633\u0627\u0633 \u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC</h2>
+  ${barRows([...data.categories], true)}
+
+  <h2>\u0647\u0632\u06CC\u0646\u0647 \u0628\u0631 \u0627\u0633\u0627\u0633 \u0641\u0631\u0648\u0634\u06AF\u0627\u0647</h2>
+  ${barRows([...data.stores], false)}
+
+  <h2>\u0641\u0647\u0631\u0633\u062A \u062E\u0631\u06CC\u062F\u0647\u0627</h2>
+  ${data.purchases.length ? `<table>
+    <thead><tr><th>\u0631\u062F\u06CC\u0641</th><th>\u0646\u0627\u0645 \u062E\u0631\u06CC\u062F</th><th>\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC</th><th>\u062A\u0639\u062F\u0627\u062F</th><th>\u0641\u0631\u0648\u0634\u06AF\u0627\u0647</th><th>\u062A\u0627\u0631\u06CC\u062E</th><th>\u0642\u06CC\u0645\u062A (\u062A\u0648\u0645\u0627\u0646)</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>` : '<div class="empty">\u062E\u0631\u06CC\u062F\u06CC \u062F\u0631 \u0627\u06CC\u0646 \u0628\u0627\u0632\u0647 \u0646\u06CC\u0633\u062A.</div>'}
+  ${data.noPrice > 0 ? `<div class="note">${fmt(data.noPrice)} \u062E\u0631\u06CC\u062F \u0628\u062F\u0648\u0646 \u0642\u06CC\u0645\u062A (\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u06A9\u0645\u06CC\u0644) \u062F\u0631 \u0627\u06CC\u0646 \u0628\u0627\u0632\u0647 \u0647\u0633\u062A \u0648 \u062F\u0631 \u062C\u0645\u0639 \u0647\u0632\u06CC\u0646\u0647 \u062D\u0633\u0627\u0628 \u0646\u0634\u062F\u0647 \u0627\u0633\u062A.</div>` : ""}
+  <div class="foot">\u0627\u06CC\u0646 \u06AF\u0632\u0627\u0631\u0634 \u06A9\u0627\u0645\u0644\u0627\u064B \u0622\u0641\u0644\u0627\u06CC\u0646 \u0648 \u0631\u0648\u06CC \u0647\u0645\u06CC\u0646 \u06AF\u0648\u0634\u06CC \u0633\u0627\u062E\u062A\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A.</div>
+</body>
+</html>`;
+  }
+  async function printReportPdf(html, fileName) {
+    if (isNativePlatform()) {
+      const res = await ReportPdf.printHtml({ html, fileName });
+      if (res && res.base64) {
+        const blob = dataURLToBlob("data:application/pdf;base64," + res.base64);
+        await saveBlobFile(blob, fileName, "application/pdf");
+        return { native: true };
+      }
+      return { printed: true };
+    }
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(html);
+    doc.close();
+    await new Promise((r) => setTimeout(r, 350));
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } finally {
+      setTimeout(() => iframe.remove(), 6e4);
+    }
+    return { printed: true };
+  }
+
   // src/main.js
   var $ = (id) => document.getElementById(id);
   var $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   var state = {
     purchases: [],
-    settings: { budget: 0, periodStart: "month", lastBackupAt: "" },
+    settings: {
+      budget: 0,
+      periodStart: "month",
+      lastBackupAt: "",
+      warnThreshold: 80,
+      theme: "system",
+      categories: normalizeCategories()
+    },
+    undo: { timer: null, onUndo: null },
     view: "dashboard",
     returnView: "dashboard",
     currentId: null,
@@ -3271,10 +3590,10 @@
     confirmCallback: null,
     toastTimer: null
   };
-  var faNum = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 });
+  var faNum2 = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 });
   function fmtNum(n) {
     const v = Number(n);
-    return faNum.format(Number.isFinite(v) ? v : 0);
+    return faNum2.format(Number.isFinite(v) ? v : 0);
   }
   function money(n) {
     return fmtNum(Math.round(Number(n) || 0)) + " \u062A\u0648\u0645\u0627\u0646";
@@ -3296,7 +3615,7 @@
     if (Math.abs(v - Math.round(v)) < 1e-9) return String(Math.round(v));
     return String(Math.round(v * 100) / 100);
   }
-  function esc(v) {
+  function esc2(v) {
     return String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({
       "&": "&amp;",
       "<": "&lt;",
@@ -3329,6 +3648,7 @@
       qty: q > 0 ? q : 1,
       unit: String(raw && raw.unit || "").trim(),
       store: String(raw && raw.store || "").trim(),
+      category: String(raw && raw.category || "").trim(),
       unitPrice: Number.isFinite(up) && up > 0 ? round2(up) : 0,
       totalPrice: Number.isFinite(tp) && tp > 0 ? round2(tp) : 0,
       requestCode: String(raw && raw.requestCode || "").trim(),
@@ -3412,40 +3732,85 @@
     }
     el.innerHTML = (age === null ? "<span>\u26A0\uFE0F \u0647\u0646\u0648\u0632 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646 \u06A9\u0627\u0645\u0644 \u0646\u06AF\u0631\u0641\u062A\u0647\u200C\u0627\u06CC\u062F. \u0627\u06AF\u0631 \u06AF\u0648\u0634\u06CC \u062E\u0631\u0627\u0628 \u0634\u0648\u062F \u06CC\u0627 \u0628\u0631\u0646\u0627\u0645\u0647 \u062D\u0630\u0641 \u0634\u0648\u062F\u060C \u062F\u0627\u062F\u0647\u200C\u0647\u0627 \u0627\u0632 \u0628\u06CC\u0646 \u0645\u06CC\u200C\u0631\u0648\u0646\u062F.</span>" : `<span>\u26A0\uFE0F ${fmtNum(age)} \u0631\u0648\u0632 \u0627\u0632 \u0622\u062E\u0631\u06CC\u0646 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646 \u06A9\u0627\u0645\u0644 \u06AF\u0630\u0634\u062A\u0647 \u0627\u0633\u062A.</span>`) + '<button type="button" class="btn small primary backup-btn" data-action="export-json">\u067E\u0634\u062A\u06CC\u0628\u0627\u0646 \u0628\u06AF\u06CC\u0631\u06CC\u062F</button>';
   }
-  function renderHeader() {
+  function limitInfo() {
     const budget = Number(state.settings.budget) || 0;
     const spent = spentForPeriod(state.settings.periodStart);
     const remaining = budget - spent;
+    const pct = budget > 0 ? spent / budget * 100 : 0;
+    const rawT = Number(state.settings.warnThreshold);
+    const warnPct = Number.isFinite(rawT) && rawT >= 0 ? rawT : 80;
+    const over = budget > 0 && spent > budget;
+    const near = budget > 0 && !over && warnPct > 0 && pct >= warnPct;
+    return { budget, spent, remaining, pct, warnPct, over, near };
+  }
+  function renderLimitAlert() {
+    const el = $("limit-alert");
+    if (!el) return;
+    const info = limitInfo();
+    if (info.over) {
+      el.className = "limit-alert over";
+      el.innerHTML = `<span>\u26D4 \u062A\u0646\u062E\u0648\u0627\u0647 \u062F\u0648\u0631\u0647 \u062A\u0645\u0627\u0645 \u0634\u062F\u0647 \u0648 ${money(Math.abs(info.remaining))} \u0628\u06CC\u0634\u062A\u0631 \u0627\u0632 \u0633\u0642\u0641 \u062E\u0631\u062C \u0634\u062F\u0647 \u0627\u0633\u062A.</span>`;
+    } else if (info.near) {
+      el.className = "limit-alert";
+      el.innerHTML = `<span>\u26A0\uFE0F ${fmtNum(Math.round(info.pct))}\u066A \u062A\u0646\u062E\u0648\u0627\u0647 \u062F\u0648\u0631\u0647 \u0645\u0635\u0631\u0641 \u0634\u062F\u0647\u061B ${money(info.remaining)} \u0645\u0627\u0646\u062F\u0647 \u0627\u0633\u062A.</span>`;
+    } else {
+      el.className = "limit-alert hidden";
+      el.innerHTML = "";
+    }
+  }
+  function syncWidget() {
+    const info = limitInfo();
+    updateHomeWidget({
+      remaining: info.budget > 0 || state.purchases.length ? fmtNum(Math.round(info.remaining)) : "\u2014",
+      budget: info.budget > 0 ? fmtNum(Math.round(info.budget)) : "\u2014",
+      spent: fmtNum(Math.round(info.spent))
+    });
+  }
+  function renderHeader() {
+    const info = limitInfo();
     const chip = $("balance-chip");
-    if (!budget && !state.purchases.length) {
+    if (!info.budget && !state.purchases.length) {
       chip.textContent = "\u062A\u0646\u062E\u0648\u0627\u0647: \u2014";
       chip.title = "\u0645\u0628\u0644\u063A \u062A\u0646\u062E\u0648\u0627\u0647 \u0631\u0627 \u062F\u0631 \u062A\u0646\u0638\u06CC\u0645\u0627\u062A \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F";
     } else {
-      chip.textContent = "\u0645\u0627\u0646\u062F\u0647: " + money(remaining);
-      chip.title = money(remaining);
+      chip.textContent = "\u0645\u0627\u0646\u062F\u0647: " + money(info.remaining);
+      chip.title = money(info.remaining);
     }
+    chip.classList.toggle("warn", info.near || info.over);
+    renderLimitAlert();
+    syncWidget();
+  }
+  function refreshChrome() {
+    renderHeader();
+  }
+  function renderCurrentView() {
+    if (state.view === "dashboard") renderDashboard();
+    else if (state.view === "list") renderList();
+    else if (state.view === "reports") renderReports();
+    else if (state.view === "settings") fillSettingsForm();
   }
   function purchaseCard(p) {
     const price = p.totalPrice > 0 ? money(p.totalPrice) : "\u0628\u062F\u0648\u0646 \u0642\u06CC\u0645\u062A";
     const meta = [];
     meta.push((fmtNum(p.qty) + " " + (p.unit || "")).trim());
-    if (p.store) meta.push(esc(p.store));
-    if (p.requestCode) meta.push("\u06A9\u062F " + esc(p.requestCode));
+    if (p.store) meta.push(esc2(p.store));
+    if (p.category) meta.push("\u{1F3F7} " + esc2(p.category));
+    if (p.requestCode) meta.push("\u06A9\u062F " + esc2(p.requestCode));
     meta.push(formatJalali(p.date, "short"));
     const badges = [];
     if (p.status === "pending") badges.push('<span class="badge pending">\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u06A9\u0645\u06CC\u0644</span>');
     else badges.push('<span class="badge done">\u062A\u06A9\u0645\u06CC\u0644\u200C\u0634\u062F\u0647</span>');
     if (p.photoCount > 0) badges.push('<span class="badge photo">\u{1F4CE} ' + fmtNum(p.photoCount) + " \u0645\u062F\u0631\u06A9</span>");
-    return `<div class="p-card${p.status === "pending" ? " pending" : ""}" data-action="open-purchase" data-id="${esc(p.id)}">
+    return `<div class="p-card${p.status === "pending" ? " pending" : ""}" data-action="open-purchase" data-id="${esc2(p.id)}">
     <div class="p-main">
-      <div class="p-name">${esc(p.name)}</div>
+      <div class="p-name">${esc2(p.name)}</div>
       <div class="p-meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div>
       <div>${badges.join("")}</div>
     </div>
     <div class="p-side"><div class="p-price${p.totalPrice > 0 ? "" : " empty"}">${price}</div>
       <div class="p-actions">
-        ${p.status === "pending" ? `<button type="button" class="mini-btn ok" data-action="complete-purchase" data-id="${esc(p.id)}">\u062A\u06A9\u0645\u06CC\u0644 \u2713</button>` : ""}
-        <button type="button" class="mini-btn" data-action="duplicate-purchase" data-id="${esc(p.id)}">\u062A\u06A9\u0631\u0627\u0631 \u062E\u0631\u06CC\u062F</button>
+        ${p.status === "pending" ? `<button type="button" class="mini-btn ok" data-action="complete-purchase" data-id="${esc2(p.id)}">\u062A\u06A9\u0645\u06CC\u0644 \u2713</button>` : ""}
+        <button type="button" class="mini-btn" data-action="duplicate-purchase" data-id="${esc2(p.id)}">\u062A\u06A9\u0631\u0627\u0631 \u062E\u0631\u06CC\u062F</button>
       </div>
     </div>
   </div>`;
@@ -3475,17 +3840,41 @@
     renderBackupAlert();
     renderHeader();
   }
+  function populateCategoryFilter() {
+    const sel = $("filter-category");
+    if (!sel) return;
+    const cur = sel.value || "all";
+    const names = [];
+    const seen = /* @__PURE__ */ new Set();
+    const add = (n) => {
+      const v = String(n || "").trim();
+      if (!v || seen.has(v)) return;
+      seen.add(v);
+      names.push(v);
+    };
+    for (const c of state.settings.categories) add(c.name);
+    for (const p of state.purchases) add(p.category);
+    sel.innerHTML = '<option value="all">\u0647\u0645\u0647 \u062F\u0633\u062A\u0647\u200C\u0647\u0627</option>' + names.map((n) => `<option value="${esc2(n)}">${esc2(n)}</option>`).join("") + '<option value="__none">\u0628\u062F\u0648\u0646 \u062F\u0633\u062A\u0647</option>';
+    sel.value = cur === "all" || cur === "__none" || names.includes(cur) ? cur : "all";
+  }
   function filteredPurchases() {
     const q = normalizeFa($("search-input").value || "").toLowerCase();
     const status = $("filter-status").value || "all";
+    const cat = $("filter-category") && $("filter-category").value || "all";
     return state.purchases.filter((p) => {
       if (status !== "all" && p.status !== status) return false;
+      if (cat !== "all") {
+        if (cat === "__none") {
+          if (p.category) return false;
+        } else if ((p.category || "") !== cat) return false;
+      }
       if (!q) return true;
-      const hay = normalizeFa([p.name, p.store, p.requestCode, p.note, p.unit].join(" ")).toLowerCase();
+      const hay = normalizeFa([p.name, p.store, p.category, p.requestCode, p.note, p.unit].join(" ")).toLowerCase();
       return hay.includes(q);
     });
   }
   function renderList() {
+    populateCategoryFilter();
     const list = filteredPurchases();
     const total = list.reduce((s2, p) => s2 + (p.totalPrice > 0 ? p.totalPrice : 0), 0);
     const noPrice = list.filter((p) => !(p.totalPrice > 0)).length;
@@ -3503,7 +3892,7 @@
     el.innerHTML = sorted.map((e) => {
       const pct = Math.max(4, Math.round(e.total / max * 100));
       return `<div class="bar-row">
-      <div class="bar-top"><span title="${esc(e.label)}">${esc(e.label)}</span><b>${money(e.total)}</b></div>
+      <div class="bar-top"><span title="${esc2(e.label)}">${esc2(e.label)}</span><b>${money(e.total)}</b></div>
       <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
     </div>`;
     }).join("");
@@ -3552,24 +3941,73 @@
     const max = Math.max(...cols.map((c) => c.value), 1);
     el.innerHTML = cols.map((c) => {
       const px = c.value > 0 ? Math.max(3, Math.round(c.value / max * 90)) : 0;
-      return `<div class="col-wrap" title="${esc(fmtNum(c.value))} \u062A\u0648\u0645\u0627\u0646">
+      return `<div class="col-wrap" title="${esc2(fmtNum(c.value))} \u062A\u0648\u0645\u0627\u0646">
       <div class="col" style="height:${px}px"></div>
-      <div class="col-lbl">${esc(c.label)}</div>
+      <div class="col-lbl">${esc2(c.label)}</div>
+    </div>`;
+    }).join("");
+  }
+  function reportBounds(range) {
+    if (range === "today") {
+      const d = todayISO();
+      return { start: d, end: d, label: "\u0627\u0645\u0631\u0648\u0632 (" + formatJalali(d, "long") + ")" };
+    }
+    if (range === "month") {
+      const j = isoToJalali(todayISO());
+      return {
+        start: periodStartISO("month"),
+        end: periodEndISO("month"),
+        label: `${jalaliMonthName(j.jm)} ${fmtNum(j.jy)}`
+      };
+    }
+    return { start: null, end: null, label: "\u0647\u0645\u0647 \u062E\u0631\u06CC\u062F\u0647\u0627" };
+  }
+  function categoryEntries(priced) {
+    const budgets = /* @__PURE__ */ new Map();
+    for (const c of state.settings.categories) budgets.set(c.name, Number(c.budget) || 0);
+    const map = /* @__PURE__ */ new Map();
+    for (const p of priced) {
+      const key = p.category || "";
+      const row = map.get(key) || { label: key || "\u0628\u062F\u0648\u0646 \u062F\u0633\u062A\u0647", total: 0, count: 0, budget: budgets.get(key) || 0 };
+      row.total += p.totalPrice;
+      row.count += 1;
+      map.set(key, row);
+    }
+    for (const [name, budget] of budgets) {
+      if (budget > 0 && !map.has(name)) map.set(name, { label: name, total: 0, count: 0, budget });
+    }
+    return Array.from(map.values()).filter((r) => r.total > 0 || r.budget > 0).sort((a, b) => b.total - a.total);
+  }
+  function renderCategoryBars(priced) {
+    const el = $("report-categories");
+    if (!el) return;
+    const rows = categoryEntries(priced);
+    if (!rows.length) {
+      el.innerHTML = '<div class="empty-inline">\u062F\u0627\u062F\u0647\u200C\u0627\u06CC \u0628\u0631\u0627\u06CC \u0646\u0645\u0627\u06CC\u0634 \u0646\u06CC\u0633\u062A.</div>';
+      return;
+    }
+    const max = Math.max(...rows.map((r) => r.total), 1);
+    el.innerHTML = rows.map((r) => {
+      const base = r.budget > 0 ? r.budget : max;
+      const pct = Math.max(4, Math.min(100, Math.round(r.total / base * 100)));
+      const over = r.budget > 0 && r.total > r.budget;
+      let sub = "";
+      if (r.budget > 0) {
+        const left = r.budget - r.total;
+        sub = `<div class="bar-sub">\u0628\u0648\u062F\u062C\u0647: ${money(r.budget)} \u2022 ${left >= 0 ? "\u0645\u0627\u0646\u062F\u0647: " + money(left) : "\u0628\u06CC\u0634 \u0627\u0632 \u0628\u0648\u062F\u062C\u0647: " + money(Math.abs(left))}</div>`;
+      }
+      return `<div class="bar-row">
+      <div class="bar-top"><span title="${esc2(r.label)}">${esc2(r.label)}</span><b>${money(r.total)}</b></div>
+      <div class="bar-track"><div class="bar-fill${over ? " over" : ""}" style="width:${pct}%"></div></div>
+      ${sub}
     </div>`;
     }).join("");
   }
   function renderReports() {
     $$("#report-range .seg-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.range === state.reportRange));
-    const range = state.reportRange;
-    let start = null;
-    let end = null;
-    if (range === "today") {
-      start = todayISO();
-      end = start;
-    } else if (range === "month") {
-      start = periodStartISO("month");
-      end = periodEndISO("month");
-    }
+    const bounds = reportBounds(state.reportRange);
+    const start = bounds.start;
+    const end = bounds.end;
     const inRange = state.purchases.filter((p) => {
       if (start && p.date < start) return false;
       if (end && p.date > end) return false;
@@ -3584,14 +4022,108 @@
     <div class="stat-card"><div class="stat-num">${fmtNum(inRange.length)}</div><div class="stat-lbl">\u062A\u0639\u062F\u0627\u062F \u062E\u0631\u06CC\u062F</div></div>
     <div class="stat-card"><div class="stat-num">${fmtNum(avg)}</div><div class="stat-lbl">\u0645\u06CC\u0627\u0646\u06AF\u06CC\u0646 \u0647\u0631 \u062E\u0631\u06CC\u062F (\u062A\u0648\u0645\u0627\u0646)</div></div>`;
     $("report-note").textContent = noPrice ? `${fmtNum(noPrice)} \u062E\u0631\u06CC\u062F \u0628\u062F\u0648\u0646 \u0642\u06CC\u0645\u062A (\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u06A9\u0645\u06CC\u0644) \u062F\u0631 \u0627\u06CC\u0646 \u0628\u0627\u0632\u0647 \u0647\u0633\u062A \u0648 \u062F\u0631 \u062C\u0645\u0639 \u0647\u0632\u06CC\u0646\u0647 \u062D\u0633\u0627\u0628 \u0646\u0634\u062F\u0647 \u0627\u0633\u062A.` : "";
+    renderCategoryBars(priced);
     renderBars("report-stores", groupSum(priced, (p) => normalizeFa(p.store || "").trim() || "__none", (p) => p.store || "\u0646\u0627\u0645\u0634\u062E\u0635"));
     renderBars("report-codes", groupSum(priced, (p) => normalizeFa(p.requestCode || "").trim() || "__none", (p) => p.requestCode ? "\u06A9\u062F " + p.requestCode : "\u0628\u062F\u0648\u0646 \u06A9\u062F"));
     renderBars("report-items", groupSum(priced, (p) => normalizeFa(p.name).toLowerCase(), (p) => p.name));
-    renderDailyChart(priced, range);
+    renderDailyChart(priced, state.reportRange);
+  }
+  function resolveTheme(theme) {
+    if (theme === "dark" || theme === "light") return theme;
+    try {
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    } catch (e) {
+      return "light";
+    }
+  }
+  var themeMediaBound = false;
+  function applyTheme(theme) {
+    state.settings.theme = theme;
+    const resolved = resolveTheme(theme);
+    document.documentElement.dataset.theme = resolved;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", resolved === "dark" ? "#0b1220" : "#0f766e");
+    if (!themeMediaBound && window.matchMedia) {
+      themeMediaBound = true;
+      try {
+        window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+          if ((state.settings.theme || "system") === "system") applyTheme("system");
+        });
+      } catch (e) {
+      }
+    }
+  }
+  function renderCategoryRows(list) {
+    const box = $("category-rows");
+    if (!box) return;
+    const cats = normalizeCategories(list);
+    box.innerHTML = cats.map((c, i) => `<div class="cat-row" data-idx="${i}">
+    <input class="input cat-name" value="${esc2(c.name)}" placeholder="\u0646\u0627\u0645 \u062F\u0633\u062A\u0647">
+    <input class="input cat-budget" type="number" inputmode="numeric" min="0" placeholder="\u0628\u0648\u062F\u062C\u0647 (\u062A\u0648\u0645\u0627\u0646)" value="${c.budget > 0 ? cleanNum(c.budget) : ""}">
+    <button type="button" class="icon-btn danger-text cat-remove" data-action="remove-category" data-idx="${i}" aria-label="\u062D\u0630\u0641 \u062F\u0633\u062A\u0647">\u2715</button>
+  </div>`).join("");
+  }
+  function readCategoryRows() {
+    const rows = $$("#category-rows .cat-row");
+    const out = [];
+    for (const row of rows) {
+      const nameEl = row.querySelector(".cat-name");
+      const budgetEl = row.querySelector(".cat-budget");
+      const name = (nameEl && nameEl.value || "").trim();
+      const budget = num(budgetEl && budgetEl.value || "");
+      if (name) out.push({ name, budget: Math.max(0, Math.round(budget)) });
+    }
+    return normalizeCategories(out.length ? out : []);
+  }
+  function addCategoryRow() {
+    const input = $("new-category");
+    if (!input) return;
+    const name = input.value.trim();
+    if (!name) {
+      showToast("\u0646\u0627\u0645 \u062F\u0633\u062A\u0647 \u062C\u062F\u06CC\u062F \u0631\u0627 \u0628\u0646\u0648\u06CC\u0633\u06CC\u062F.");
+      input.focus();
+      return;
+    }
+    const cats = readCategoryRows();
+    if (cats.some((c) => c.name === name)) {
+      showToast("\u0627\u06CC\u0646 \u062F\u0633\u062A\u0647 \u0627\u0632 \u0642\u0628\u0644 \u0647\u0633\u062A.");
+      return;
+    }
+    cats.push({ name, budget: 0 });
+    renderCategoryRows(cats);
+    input.value = "";
+  }
+  function removeCategoryRow(idx) {
+    const cats = readCategoryRows();
+    if (idx < 0 || idx >= cats.length) return;
+    cats.splice(idx, 1);
+    renderCategoryRows(cats);
+  }
+  function refreshCategorySelect(selected) {
+    const sel = $("f-category");
+    if (!sel) return;
+    const names = [];
+    const seen = /* @__PURE__ */ new Set();
+    const add = (n) => {
+      const v = String(n || "").trim();
+      if (!v || seen.has(v)) return;
+      seen.add(v);
+      names.push(v);
+    };
+    for (const c of state.settings.categories) add(c.name);
+    for (const p of state.purchases) add(p.category);
+    add(selected);
+    sel.innerHTML = '<option value="">\u0628\u062F\u0648\u0646 \u062F\u0633\u062A\u0647</option>' + names.map((n) => `<option value="${esc2(n)}">${esc2(n)}</option>`).join("");
+    sel.value = selected && names.includes(selected) ? selected : "";
   }
   function fillSettingsForm() {
     $("set-budget").value = state.settings.budget > 0 ? cleanNum(state.settings.budget) : "";
     $("set-period").value = state.settings.periodStart || "month";
+    const warnEl = $("set-warn");
+    if (warnEl) warnEl.value = state.settings.warnThreshold > 0 ? String(state.settings.warnThreshold) : "0";
+    const themeEl = $("set-theme");
+    if (themeEl) themeEl.value = state.settings.theme || "system";
+    renderCategoryRows(state.settings.categories);
     const bs = $("backup-status");
     if (bs) bs.textContent = backupStatusText();
   }
@@ -3605,9 +4137,28 @@
     const period = $("set-period").value;
     const allowed = ["month", "monthly", "all"];
     const periodStart = allowed.includes(period) ? period : "month";
+    const warnRaw = $("set-warn") ? $("set-warn").value.trim() : "";
+    let warn = warnRaw === "" ? 80 : Math.round(num(warnRaw));
+    if (!Number.isFinite(warn)) warn = 80;
+    warn = Math.min(100, Math.max(0, warn));
+    const themeEl = $("set-theme");
+    const theme = themeEl && ["system", "light", "dark"].includes(themeEl.value) ? themeEl.value : "system";
+    const categories = readCategoryRows();
     await db_default.setSetting("budget", Math.round(budget));
     await db_default.setSetting("periodStart", periodStart);
-    state.settings = { budget: Math.round(budget), periodStart, lastBackupAt: state.settings.lastBackupAt || "" };
+    await db_default.setSetting("warnThreshold", warn);
+    await db_default.setSetting("theme", theme);
+    await db_default.setSetting("categories", categories);
+    state.settings = {
+      ...state.settings,
+      budget: Math.round(budget),
+      periodStart,
+      warnThreshold: warn,
+      theme,
+      categories,
+      lastBackupAt: state.settings.lastBackupAt || ""
+    };
+    applyTheme(theme);
     renderHeader();
     showToast("\u062A\u0646\u0638\u06CC\u0645\u0627\u062A \u0630\u062E\u06CC\u0631\u0647 \u0634\u062F.");
   }
@@ -3707,6 +4258,7 @@
       setVal("f-qty", cleanNum(prefill.qty));
       setVal("f-unit", prefill.unit);
       setVal("f-store", prefill.store);
+      refreshCategorySelect(prefill.category);
       setVal("f-unitprice", prefill.unitPrice > 0 ? cleanNum(prefill.unitPrice) : "");
       setVal("f-total", prefill.totalPrice > 0 ? cleanNum(prefill.totalPrice) : "");
       setVal("f-code", prefill.requestCode);
@@ -3727,6 +4279,7 @@
       setVal("f-qty", "1");
       setVal("f-unit", "");
       setVal("f-store", "");
+      refreshCategorySelect("");
       setVal("f-unitprice", "");
       setVal("f-total", "");
       setVal("f-code", "");
@@ -3760,7 +4313,7 @@
     const fill = (listId, values) => {
       const el = $(listId);
       if (!el) return;
-      el.innerHTML = values.map((v) => `<option value="${esc(v)}"></option>`).join("");
+      el.innerHTML = values.map((v) => `<option value="${esc2(v)}"></option>`).join("");
     };
     const uniq = (pick) => {
       const seen = /* @__PURE__ */ new Set();
@@ -3789,6 +4342,7 @@
     if (state.view === "dashboard") renderDashboard();
     else if (state.view === "list") renderList();
     else if (state.view === "reports") renderReports();
+    refreshChrome();
   }
   function closeForm() {
     if (state.view !== "form") return;
@@ -3875,9 +4429,9 @@
       state.draftPhotoUrls.push(url);
       const label = ph.kind === "receipt" ? "\u0641\u06CC\u0634" : "\u0641\u0627\u06A9\u062A\u0648\u0631";
       return `<div class="photo-thumb">
-      <img src="${url}" alt="${label} \u062E\u0631\u06CC\u062F" data-action="open-photo" data-id="${esc(ph.id)}">
+      <img src="${url}" alt="${label} \u062E\u0631\u06CC\u062F" data-action="open-photo" data-id="${esc2(ph.id)}">
       <span class="kind-badge">${label}</span>
-      <button type="button" class="rm" data-action="remove-photo" data-id="${esc(ph.id)}" aria-label="\u062D\u0630\u0641 \u0639\u06A9\u0633">\u2715</button>
+      <button type="button" class="rm" data-action="remove-photo" data-id="${esc2(ph.id)}" aria-label="\u062D\u0630\u0641 \u0639\u06A9\u0633">\u2715</button>
     </div>`;
     }).join("");
   }
@@ -3950,30 +4504,44 @@
     }
     if (info.empty) {
       card.innerHTML = `<div class="ocr-head"><span>\u062E\u0648\u0627\u0646\u062F\u0646 \u0639\u06A9\u0633 \u0646\u062A\u06CC\u062C\u0647\u200C\u0627\u06CC \u0646\u062F\u0627\u0634\u062A</span></div>
-      <div class="ocr-note">${esc(info.error || "\u0645\u0628\u0644\u063A\u060C \u0641\u0631\u0648\u0634\u06AF\u0627\u0647 \u06CC\u0627 \u062A\u0627\u0631\u06CC\u062E\u06CC \u062F\u0631 \u0627\u06CC\u0646 \u0639\u06A9\u0633 \u062A\u0634\u062E\u06CC\u0635 \u062F\u0627\u062F\u0647 \u0646\u0634\u062F. \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F \u0628\u0627 \u0646\u0648\u0631 \u0628\u0647\u062A\u0631 \u062F\u0648\u0628\u0627\u0631\u0647 \u0639\u06A9\u0633 \u0628\u06AF\u06CC\u0631\u06CC\u062F \u06CC\u0627 \u0641\u06CC\u0644\u062F\u0647\u0627 \u0631\u0627 \u062F\u0633\u062A\u06CC \u067E\u0631 \u06A9\u0646\u06CC\u062F.")}</div>
+      <div class="ocr-note">${esc2(info.error || "\u0645\u0628\u0644\u063A\u060C \u0641\u0631\u0648\u0634\u06AF\u0627\u0647 \u06CC\u0627 \u062A\u0627\u0631\u06CC\u062E\u06CC \u062F\u0631 \u0627\u06CC\u0646 \u0639\u06A9\u0633 \u062A\u0634\u062E\u06CC\u0635 \u062F\u0627\u062F\u0647 \u0646\u0634\u062F. \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F \u0628\u0627 \u0646\u0648\u0631 \u0628\u0647\u062A\u0631 \u062F\u0648\u0628\u0627\u0631\u0647 \u0639\u06A9\u0633 \u0628\u06AF\u06CC\u0631\u06CC\u062F \u06CC\u0627 \u0641\u06CC\u0644\u062F\u0647\u0627 \u0631\u0627 \u062F\u0633\u062A\u06CC \u067E\u0631 \u06A9\u0646\u06CC\u062F.")}</div>
       <div class="ocr-actions"><button type="button" class="btn small" data-action="dismiss-ocr">\u0628\u0633\u062A\u0646</button></div>`;
       return;
     }
     const rows = [];
-    if (info.total > 0) rows.push(`<div class="ocr-row"><span class="lbl">\u0645\u0628\u0644\u063A \u06A9\u0644 (\u062A\u0648\u0645\u0627\u0646)</span><span class="val">${esc(fmtNum(info.total))} \u062A\u0648\u0645\u0627\u0646</span></div>`);
-    if (info.store) rows.push(`<div class="ocr-row"><span class="lbl">\u0641\u0631\u0648\u0634\u06AF\u0627\u0647</span><span class="val">${esc(info.store)}</span></div>`);
-    if (info.date) rows.push(`<div class="ocr-row"><span class="lbl">\u062A\u0627\u0631\u06CC\u062E \u062E\u0631\u06CC\u062F (\u0634\u0645\u0633\u06CC)</span><span class="val">${esc(formatJalali(info.date, "long"))}</span></div>`);
+    if (info.total > 0) rows.push(`<div class="ocr-row"><span class="lbl">\u0645\u0628\u0644\u063A \u06A9\u0644 (\u062A\u0648\u0645\u0627\u0646)</span><span class="val">${esc2(fmtNum(info.total))} \u062A\u0648\u0645\u0627\u0646</span></div>`);
+    if (info.store) rows.push(`<div class="ocr-row"><span class="lbl">\u0641\u0631\u0648\u0634\u06AF\u0627\u0647</span><span class="val">${esc2(info.store)}</span></div>`);
+    if (info.date) rows.push(`<div class="ocr-row"><span class="lbl">\u062A\u0627\u0631\u06CC\u062E \u062E\u0631\u06CC\u062F (\u0634\u0645\u0633\u06CC)</span><span class="val">${esc2(formatJalali(info.date, "long"))}</span></div>`);
     const notes = [];
-    if (info.rialConverted && info.total > 0) notes.push(`\u0645\u0628\u0644\u063A \u062F\u0631 \u0639\u06A9\u0633 ${esc(fmtNum(info.originalAmount))} \u0631\u06CC\u0627\u0644 \u0628\u0648\u062F\u061B \u0628\u0647 \u062A\u0648\u0645\u0627\u0646 \u062A\u0628\u062F\u06CC\u0644 \u0634\u062F.`);
-    if (info.dateNote) notes.push(esc(info.dateNote));
+    if (info.rialConverted && info.total > 0) notes.push(`\u0645\u0628\u0644\u063A \u062F\u0631 \u0639\u06A9\u0633 ${esc2(fmtNum(info.originalAmount))} \u0631\u06CC\u0627\u0644 \u0628\u0648\u062F\u061B \u0628\u0647 \u062A\u0648\u0645\u0627\u0646 \u062A\u0628\u062F\u06CC\u0644 \u0634\u062F.`);
+    if (info.dateNote) notes.push(esc2(info.dateNote));
     if (info.amountLabel === "\u0628\u0632\u0631\u06AF\u200C\u062A\u0631\u06CC\u0646 \u0645\u0628\u0644\u063A") notes.push("\u0628\u0631\u0686\u0633\u0628 \u0645\u0628\u0644\u063A \u062F\u0631 \u0639\u06A9\u0633 \u067E\u06CC\u062F\u0627 \u0646\u0634\u062F\u061B \u0628\u0632\u0631\u06AF\u200C\u062A\u0631\u06CC\u0646 \u0639\u062F\u062F \u0645\u0639\u062A\u0628\u0631 \u067E\u06CC\u0634\u0646\u0647\u0627\u062F \u0634\u062F\u0647 \u0627\u0633\u062A.");
-    else if (info.amountLabel) notes.push(`\u0628\u0631\u0686\u0633\u0628 \u0645\u0628\u0644\u063A \u062F\u0631 \u0639\u06A9\u0633: \xAB${esc(info.amountLabel)}\xBB`);
+    else if (info.amountLabel) notes.push(`\u0628\u0631\u0686\u0633\u0628 \u0645\u0628\u0644\u063A \u062F\u0631 \u0639\u06A9\u0633: \xAB${esc2(info.amountLabel)}\xBB`);
     const conflicts = ocrConflicts(info);
+    const hasHeader = info.total > 0 || !!info.store || !!info.date;
+    const items = Array.isArray(info.items) ? info.items : [];
+    const itemsHtml = items.length ? `<div class="ocr-items">
+      <div class="ocr-items-head">\u0627\u0642\u0644\u0627\u0645 \u062E\u0648\u0627\u0646\u062F\u0647\u200C\u0634\u062F\u0647 \u0627\u0632 \u0641\u0627\u06A9\u062A\u0648\u0631 (${fmtNum(items.length)} \u0645\u0648\u0631\u062F) \u2014 \u0647\u0631 \u06A9\u062F\u0627\u0645 \u0631\u0627 \u062E\u0648\u0627\u0633\u062A\u06CC\u062F \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F \u0648 \u0628\u0647\u200C\u0639\u0646\u0648\u0627\u0646 \u062E\u0631\u06CC\u062F \u062C\u062F\u0627\u06AF\u0627\u0646\u0647 \u062B\u0628\u062A \u06A9\u0646\u06CC\u062F:</div>
+      ${items.map((it, i) => `<label class="ocr-item">
+        <input type="checkbox" class="ocr-item-check" data-idx="${i}" checked>
+        <span class="ocr-item-name">${esc2(it.name)}</span>
+        <span class="ocr-item-meta">${esc2(fmtNum(it.qty))}${it.unit ? " " + esc2(it.unit) : ""} \xD7 ${esc2(fmtNum(it.unitPrice))} = <b>${esc2(money(it.totalPrice))}</b></span>
+      </label>`).join("")}
+      <div class="ocr-actions" style="margin-top:6px;">
+        <button type="button" class="btn small" data-action="apply-ocr-items">\u062B\u0628\u062A \u0627\u0642\u0644\u0627\u0645 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 \u0628\u0647\u200C\u0639\u0646\u0648\u0627\u0646 \u062E\u0631\u06CC\u062F</button>
+      </div>
+    </div>` : "";
     card.innerHTML = `<div class="ocr-head"><span>\u067E\u06CC\u0634\u0646\u0647\u0627\u062F \u0627\u0632 \u0639\u06A9\u0633</span><span>\u{1F4F7}</span></div>
     <div class="ocr-rows">${rows.join("")}</div>
     ${notes.length ? `<div class="ocr-note">${notes.join("<br>")}</div>` : ""}
-    ${conflicts.length ? `<label class="ocr-replace"><input type="checkbox" id="ocr-replace"><span>\u062C\u0627\u06CC\u06AF\u0632\u06CC\u0646\u06CC \u0645\u0642\u0627\u062F\u06CC\u0631 \u0641\u0639\u0644\u06CC \u0641\u0631\u0645 (${esc(conflicts.join("\u060C "))})</span></label>` : ""}
-    <div class="ocr-actions">
+    ${conflicts.length ? `<label class="ocr-replace"><input type="checkbox" id="ocr-replace"><span>\u062C\u0627\u06CC\u06AF\u0632\u06CC\u0646\u06CC \u0645\u0642\u0627\u062F\u06CC\u0631 \u0641\u0639\u0644\u06CC \u0641\u0631\u0645 (${esc2(conflicts.join("\u060C "))})</span></label>` : ""}
+    ${hasHeader ? `<div class="ocr-actions">
       <button type="button" class="btn small primary" data-action="apply-ocr">\u0627\u0639\u0645\u0627\u0644 \u062F\u0631 \u0641\u0631\u0645</button>
       <button type="button" class="btn small" data-action="dismiss-ocr">\u0646\u0627\u062F\u06CC\u062F\u0647 \u06AF\u0631\u0641\u062A\u0646</button>
     </div>
-    <div class="ocr-note">\u067E\u0633 \u0627\u0632 \u0627\u0639\u0645\u0627\u0644\u060C \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F \u0641\u06CC\u0644\u062F\u0647\u0627 \u0631\u0627 \u0627\u0635\u0644\u0627\u062D \u06A9\u0646\u06CC\u062F. \u062E\u0631\u06CC\u062F \u0641\u0642\u0637 \u0628\u0627 \u062F\u06A9\u0645\u0647 \xAB\u0630\u062E\u06CC\u0631\u0647 \u062E\u0631\u06CC\u062F\xBB \u062B\u0628\u062A \u0645\u06CC\u200C\u0634\u0648\u062F.</div>
-    ${info.rawText ? `<details class="ocr-raw"><summary>\u0645\u062A\u0646 \u062E\u0648\u0627\u0646\u062F\u0647\u200C\u0634\u062F\u0647 \u0627\u0632 \u0639\u06A9\u0633</summary><pre>${esc(info.rawText.slice(0, 1200))}</pre></details>` : ""}`;
+    <div class="ocr-note">\u067E\u0633 \u0627\u0632 \u0627\u0639\u0645\u0627\u0644\u060C \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F \u0641\u06CC\u0644\u062F\u0647\u0627 \u0631\u0627 \u0627\u0635\u0644\u0627\u062D \u06A9\u0646\u06CC\u062F. \u062E\u0631\u06CC\u062F \u0641\u0642\u0637 \u0628\u0627 \u062F\u06A9\u0645\u0647 \xAB\u0630\u062E\u06CC\u0631\u0647 \u062E\u0631\u06CC\u062F\xBB \u062B\u0628\u062A \u0645\u06CC\u200C\u0634\u0648\u062F.</div>` : ""}
+    ${itemsHtml}
+    ${info.rawText ? `<details class="ocr-raw"><summary>\u0645\u062A\u0646 \u062E\u0648\u0627\u0646\u062F\u0647\u200C\u0634\u062F\u0647 \u0627\u0632 \u0639\u06A9\u0633</summary><pre>${esc2(info.rawText.slice(0, 1200))}</pre></details>` : ""}`;
   }
   async function readPhotoForSuggestion(photo) {
     state.ocrRequestId += 1;
@@ -3999,9 +4567,10 @@
         return;
       }
       const info = extractReceiptInfo(text);
-      const empty = !(info.total > 0) && !info.store && !info.date;
+      const items = extractReceiptItems(text);
+      const empty = !(info.total > 0) && !info.store && !info.date && !items.length;
       state.ocrBusy = false;
-      state.ocrSuggestion = { ...info, empty, photoId: photo.id };
+      state.ocrSuggestion = { ...info, items, empty, photoId: photo.id };
       renderOcrCard();
       const card = $("ocr-card");
       if (card && typeof card.scrollIntoView === "function") {
@@ -4067,6 +4636,82 @@
     state.ocrPhotoId = null;
     renderOcrCard();
     showToast("\u067E\u06CC\u0634\u0646\u0647\u0627\u062F\u0647\u0627\u06CC \u0639\u06A9\u0633 \u062F\u0631 \u0641\u0631\u0645 \u0642\u0631\u0627\u0631 \u06AF\u0631\u0641\u062A\u061B \u0644\u0637\u0641\u0627\u064B \u0628\u0631\u0631\u0633\u06CC \u0648 \u062F\u0631 \u0635\u0648\u0631\u062A \u0646\u06CC\u0627\u0632 \u0627\u0635\u0644\u0627\u062D \u06A9\u0646\u06CC\u062F.");
+  }
+  async function applyOcrItems() {
+    const info = state.ocrSuggestion;
+    if (!info || !Array.isArray(info.items) || !info.items.length) return;
+    const chosen = [];
+    $$(".ocr-item-check").forEach((box) => {
+      const idx = Number(box.dataset.idx);
+      if (box.checked && info.items[idx]) chosen.push(info.items[idx]);
+    });
+    if (!chosen.length) {
+      showToast("\u062D\u062F\u0627\u0642\u0644 \u06CC\u06A9 \u0642\u0644\u0645 \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F.");
+      return;
+    }
+    try {
+      const now = nowIso();
+      const editingExisting = !!state.currentId;
+      const attachPhotos = !editingExisting && state.draftPhotos.length > 0;
+      const photos = attachPhotos ? state.draftPhotos.map((ph) => ({ ...ph })) : [];
+      const store = info.store || ($("f-store") ? $("f-store").value.trim() : "");
+      const date = info.date || ($("f-date") ? $("f-date").value : "") || todayISO();
+      const category = $("f-category") ? $("f-category").value.trim() : "";
+      const status = $("f-status") && !$("f-status").checked ? "pending" : "done";
+      const saved = [];
+      for (let i = 0; i < chosen.length; i += 1) {
+        const it = chosen[i];
+        const rec = normalizePurchase({
+          id: newId("p"),
+          name: it.name,
+          qty: it.qty,
+          unit: it.unit || "",
+          store,
+          category,
+          unitPrice: it.unitPrice,
+          totalPrice: it.totalPrice,
+          date,
+          status,
+          source: "photo",
+          photoCount: i === 0 ? photos.length : 0,
+          note: "\u0627\u0632 \u0627\u0642\u0644\u0627\u0645 \u0641\u0627\u06A9\u062A\u0648\u0631 \u062E\u0648\u0627\u0646\u062F\u0647\u200C\u0634\u062F\u0647",
+          createdAt: now,
+          updatedAt: now
+        });
+        await db_default.put("purchases", rec);
+        saved.push(rec);
+      }
+      if (photos.length) {
+        const firstId = saved[0].id;
+        for (const ph of photos) {
+          await db_default.put("photos", {
+            id: ph.id,
+            purchaseId: firstId,
+            kind: ph.kind === "receipt" ? "receipt" : "invoice",
+            blob: ph.blob,
+            createdAt: ph.createdAt || now
+          });
+        }
+      }
+      state.purchases.push(...saved);
+      sortPurchases();
+      refreshSuggestions();
+      resetOcrState();
+      if (attachPhotos) {
+        state.draftPhotos = [];
+        renderPhotos();
+      }
+      refreshChrome();
+      showToast(`${fmtNum(saved.length)} \u0642\u0644\u0645 \u0628\u0647\u200C\u0639\u0646\u0648\u0627\u0646 \u062E\u0631\u06CC\u062F \u062B\u0628\u062A \u0634\u062F.`);
+      if (!editingExisting) {
+        state.formDirty = false;
+        state.draftPhotos = [];
+        switchView("list");
+      }
+    } catch (err) {
+      console.error("ocr items save failed", err);
+      showToast("\u062B\u0628\u062A \u0627\u0642\u0644\u0627\u0645 \u0645\u0645\u06A9\u0646 \u0646\u0634\u062F.");
+    }
   }
   function openPhotoModal(id) {
     const ph = state.draftPhotos.find((p) => p.id === id);
@@ -4169,7 +4814,7 @@
       state.lastPartial = text;
       const box = $("voice-transcript");
       box.classList.remove("hidden");
-      box.innerHTML = "<b>\u0634\u0646\u06CC\u062F\u0647 \u0634\u062F:</b> " + esc(text);
+      box.innerHTML = "<b>\u0634\u0646\u06CC\u062F\u0647 \u0634\u062F:</b> " + esc2(text);
       if (state.listening) $("voice-title").textContent = "\u062F\u0631 \u062D\u0627\u0644 \u06AF\u0648\u0634 \u062F\u0627\u062F\u0646...";
     },
     onResult(text) {
@@ -4270,7 +4915,7 @@
     }
     const box = $("voice-transcript");
     box.classList.remove("hidden");
-    box.innerHTML = "<b>\u0645\u062A\u0646 \u062A\u0634\u062E\u06CC\u0635\u200C\u062F\u0627\u062F\u0647\u200C\u0634\u062F\u0647:</b> " + esc(recognized);
+    box.innerHTML = "<b>\u0645\u062A\u0646 \u062A\u0634\u062E\u06CC\u0635\u200C\u062F\u0627\u062F\u0647\u200C\u0634\u062F\u0647:</b> " + esc2(recognized);
     $("voice-text").value = recognized;
     const parsed = parsePurchase(recognized);
     const changed = applyParsed(parsed, true);
@@ -4332,7 +4977,7 @@
     const parsed = parsePurchase(text);
     const box = $("voice-transcript");
     box.classList.remove("hidden");
-    box.innerHTML = "<b>\u062C\u0645\u0644\u0647:</b> " + esc(text);
+    box.innerHTML = "<b>\u062C\u0645\u0644\u0647:</b> " + esc2(text);
     const changed = applyParsed(parsed, false);
     if (changed) showToast("\u0641\u06CC\u0644\u062F\u0647\u0627 \u067E\u0631 \u0634\u062F\u061B \u0628\u0631\u0631\u0633\u06CC \u0648 \u0630\u062E\u06CC\u0631\u0647 \u06A9\u0646\u06CC\u062F.");
     else showToast("\u0641\u06CC\u0644\u062F\u06CC \u0627\u0632 \u0627\u06CC\u0646 \u062C\u0645\u0644\u0647 \u062A\u0634\u062E\u06CC\u0635 \u062F\u0627\u062F\u0647 \u0646\u0634\u062F\u061B \u0644\u0637\u0641\u0627\u064B \u06A9\u0627\u0645\u0644\u200C\u062A\u0631 \u0628\u0646\u0648\u06CC\u0633\u06CC\u062F.");
@@ -4413,6 +5058,7 @@
       qty,
       unit: $("f-unit").value.trim(),
       store: $("f-store").value.trim(),
+      category: $("f-category") ? $("f-category").value.trim() : "",
       unitPrice,
       totalPrice: total,
       requestCode: $("f-code").value.trim(),
@@ -4451,27 +5097,68 @@
       resetOcrState();
       showToast(existing ? "\u062E\u0631\u06CC\u062F \u0648\u06CC\u0631\u0627\u06CC\u0634 \u0634\u062F." : "\u062E\u0631\u06CC\u062F \u0630\u062E\u06CC\u0631\u0647 \u0634\u062F.");
       switchView(state.returnView || "dashboard");
+      refreshChrome();
     } catch (err) {
       console.error("save purchase failed", err);
       showToast("\u0630\u062E\u06CC\u0631\u0647\u200C\u0633\u0627\u0632\u06CC \u0645\u0645\u06A9\u0646 \u0646\u0634\u062F. \u0645\u0645\u06A9\u0646 \u0627\u0633\u062A \u0641\u0636\u0627\u06CC \u06AF\u0648\u0634\u06CC \u067E\u0631 \u0628\u0627\u0634\u062F.");
     }
   }
+  function hideUndoBar() {
+    const bar = $("undo-bar");
+    if (bar) bar.classList.add("hidden");
+    if (state.undo.timer) {
+      clearTimeout(state.undo.timer);
+      state.undo.timer = null;
+    }
+    state.undo.onUndo = null;
+  }
+  function showUndoBar(text, onUndo) {
+    const bar = $("undo-bar");
+    if (!bar) return;
+    if (state.undo.timer) clearTimeout(state.undo.timer);
+    state.undo.onUndo = onUndo;
+    const txt = $("undo-text");
+    if (txt) txt.textContent = text;
+    bar.classList.remove("hidden");
+    state.undo.timer = setTimeout(hideUndoBar, 8e3);
+  }
+  async function undoDelete() {
+    const fn = state.undo.onUndo;
+    hideUndoBar();
+    if (fn) await fn();
+  }
   function confirmDeleteCurrent() {
     const id = state.currentId;
     if (!id) return;
-    openConfirm("\u062D\u0630\u0641 \u0627\u06CC\u0646 \u062E\u0631\u06CC\u062F\u061F", "\u0627\u06CC\u0646 \u062E\u0631\u06CC\u062F \u0648 \u0647\u0645\u0647 \u0639\u06A9\u0633\u200C\u0647\u0627\u06CC \u0622\u0646 \u062D\u0630\u0641 \u0645\u06CC\u200C\u0634\u0648\u062F. \u0627\u06CC\u0646 \u06A9\u0627\u0631 \u0628\u0631\u06AF\u0634\u062A\u200C\u067E\u0630\u06CC\u0631 \u0646\u06CC\u0633\u062A.", "\u062D\u0630\u0641", async () => {
+    openConfirm("\u062D\u0630\u0641 \u0627\u06CC\u0646 \u062E\u0631\u06CC\u062F\u061F", "\u0627\u06CC\u0646 \u062E\u0631\u06CC\u062F \u0648 \u0639\u06A9\u0633\u200C\u0647\u0627\u06CC \u0622\u0646 \u062D\u0630\u0641 \u0645\u06CC\u200C\u0634\u0648\u062F. \u062A\u0627 \u0686\u0646\u062F \u062B\u0627\u0646\u06CC\u0647 \u0627\u0645\u06A9\u0627\u0646 \u0628\u0631\u06AF\u0631\u062F\u0627\u0646\u062F\u0646 \u062F\u0627\u0631\u06CC\u062F.", "\u062D\u0630\u0641", async () => {
       try {
+        const rec = state.purchases.find((p) => p.id === id);
+        if (!rec) return;
+        const allPhotos = await db_default.all("photos");
+        const removedPhotos = allPhotos.filter((ph) => ph.purchaseId === id).map((ph) => ({ ...ph }));
         await db_default.del("purchases", id);
-        const photos = await db_default.all("photos");
-        for (const ph of photos) {
-          if (ph.purchaseId === id) await db_default.del("photos", ph.id);
-        }
+        for (const ph of removedPhotos) await db_default.del("photos", ph.id);
         state.purchases = state.purchases.filter((p) => p.id !== id);
         state.formDirty = false;
         state.currentId = null;
         state.draftPhotos = [];
-        showToast("\u062E\u0631\u06CC\u062F \u062D\u0630\u0641 \u0634\u062F.");
         switchView(state.returnView || "dashboard");
+        refreshChrome();
+        showUndoBar("\u062E\u0631\u06CC\u062F \u062D\u0630\u0641 \u0634\u062F.", async () => {
+          try {
+            await db_default.put("purchases", rec);
+            for (const ph of removedPhotos) await db_default.put("photos", ph);
+            if (!state.purchases.some((p) => p.id === rec.id)) state.purchases.push(rec);
+            sortPurchases();
+            refreshSuggestions();
+            renderCurrentView();
+            refreshChrome();
+            showToast("\u062E\u0631\u06CC\u062F \u0628\u0631\u06AF\u0631\u062F\u0627\u0646\u062F\u0647 \u0634\u062F.");
+          } catch (err2) {
+            console.error(err2);
+            showToast("\u0628\u0631\u06AF\u0631\u062F\u0627\u0646\u062F\u0646 \u062E\u0631\u06CC\u062F \u0645\u0645\u06A9\u0646 \u0646\u0634\u062F.");
+          }
+        });
       } catch (err) {
         console.error(err);
         showToast("\u062D\u0630\u0641 \u062E\u0631\u06CC\u062F \u0645\u0645\u06A9\u0646 \u0646\u0634\u062F.");
@@ -4517,7 +5204,7 @@
     const price = rec.totalPrice > 0 ? money(rec.totalPrice) : "\u0628\u062F\u0648\u0646 \u0642\u06CC\u0645\u062A (\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u06A9\u0645\u06CC\u0644)";
     const qty = fmtNum(rec.qty) + " " + (rec.unit || "");
     return `<div class="import-row">
-    <span class="main">${isDup ? "\u21BA " : ""}${esc(rec.name)} <small style="color:var(--muted)">${esc(qty.trim())}${rec.requestCode ? " \u2022 \u06A9\u062F " + esc(rec.requestCode) : ""}</small></span>
+    <span class="main">${isDup ? "\u21BA " : ""}${esc2(rec.name)} <small style="color:var(--muted)">${esc2(qty.trim())}${rec.requestCode ? " \u2022 \u06A9\u062F " + esc2(rec.requestCode) : ""}</small></span>
     <span class="side">${isDup ? "\u062A\u06A9\u0631\u0627\u0631\u06CC \u2022 " : ""}${price}</span>
   </div>`;
   }
@@ -4595,6 +5282,7 @@
       }
       state.purchases.push(...saved);
       sortPurchases();
+      refreshChrome();
       const pendingCount = saved.filter((r) => r.status === "pending").length;
       state.pendingImport = null;
       closeModalEl($("modal-import"));
@@ -4650,6 +5338,52 @@
     } catch (err) {
       console.error("export filtered excel failed", err);
       showToast("\u062E\u0631\u0648\u062C\u06CC \u0627\u06A9\u0633\u0644 \u0633\u0627\u062E\u062A\u0647 \u0646\u0634\u062F: " + (err && err.message ? err.message : "\u062E\u0637\u0627\u06CC \u0646\u0627\u0645\u0634\u062E\u0635"));
+    }
+  }
+  async function exportPdfFlow() {
+    const bounds = reportBounds(state.reportRange);
+    const inRange = state.purchases.filter((p) => {
+      if (bounds.start && p.date < bounds.start) return false;
+      if (bounds.end && p.date > bounds.end) return false;
+      return true;
+    });
+    if (!inRange.length) {
+      showToast("\u062E\u0631\u06CC\u062F\u06CC \u062F\u0631 \u0627\u06CC\u0646 \u0628\u0627\u0632\u0647 \u0628\u0631\u0627\u06CC \u06AF\u0632\u0627\u0631\u0634 \u0646\u06CC\u0633\u062A.");
+      return;
+    }
+    const priced = inRange.filter((p) => p.totalPrice > 0);
+    const total = priced.reduce((s2, p) => s2 + p.totalPrice, 0);
+    const avg = priced.length ? total / priced.length : 0;
+    const noPrice = inRange.filter((p) => !(p.totalPrice > 0)).length;
+    const info = limitInfo();
+    let periodLabel = "";
+    if (info.budget > 0) {
+      periodLabel = "\u062F\u0648\u0631\u0647 \u062A\u0646\u062E\u0648\u0627\u0647: " + (state.settings.periodStart === "monthly" ? "\u0645\u0627\u0647 \u0645\u06CC\u0644\u0627\u062F\u06CC" : state.settings.periodStart === "all" ? "\u06A9\u0644 \u062E\u0631\u06CC\u062F\u0647\u0627" : "\u0645\u0627\u0647 \u0634\u0645\u0633\u06CC");
+    }
+    const sorted = [...inRange].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+    const html = buildReportHtml({
+      rangeLabel: bounds.label,
+      periodLabel,
+      generatedAt: formatJalali(todayISO(), "long"),
+      total,
+      count: inRange.length,
+      avg,
+      noPrice,
+      budget: info.budget,
+      spent: info.spent,
+      remaining: info.remaining,
+      categories: categoryEntries(priced),
+      stores: groupSum(priced, (p) => normalizeFa(p.store || "").trim() || "__none", (p) => p.store || "\u0646\u0627\u0645\u0634\u062E\u0635").sort((a, b) => b.total - a.total).slice(0, 8),
+      purchases: sorted.map((p) => ({ ...p, dateLabel: formatJalali(p.date, "long") }))
+    });
+    try {
+      showToast("\u062F\u0631 \u062D\u0627\u0644 \u0633\u0627\u062E\u062A PDF...");
+      const res = await printReportPdf(html, `tankhah-report-${dateStamp()}.pdf`);
+      if (res && res.native) showToast("\u0641\u0627\u06CC\u0644 PDF \u0622\u0645\u0627\u062F\u0647 \u0634\u062F\u061B \u0622\u0646 \u0631\u0627 \u0630\u062E\u06CC\u0631\u0647 \u06CC\u0627 \u0627\u0631\u0633\u0627\u0644 \u06A9\u0646\u06CC\u062F.");
+      else showToast("\u067E\u0646\u062C\u0631\u0647 \u0686\u0627\u067E \u0628\u0627\u0632 \u0634\u062F\u061B \xAB\u0630\u062E\u06CC\u0631\u0647 \u0628\u0647 \u0639\u0646\u0648\u0627\u0646 PDF\xBB \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F.");
+    } catch (err) {
+      console.error("pdf export failed", err);
+      showToast("\u0633\u0627\u062E\u062A PDF \u0645\u0645\u06A9\u0646 \u0646\u0634\u062F: " + (err && err.message ? err.message : "\u062E\u0637\u0627\u06CC \u0646\u0627\u0645\u0634\u062E\u0635"));
     }
   }
   async function templateFlow() {
@@ -4763,10 +5497,19 @@
       const periodStart = ["month", "monthly", "all"].includes(rawPeriod) ? rawPeriod : "month";
       const rawBackup = data.settings && data.settings.lastBackupAt;
       const lastBackupAt = rawBackup && Number.isFinite(new Date(rawBackup).getTime()) ? String(rawBackup) : "";
+      const rawWarn = Number(data.settings && data.settings.warnThreshold);
+      const warnThreshold = Number.isFinite(rawWarn) && rawWarn >= 0 && rawWarn <= 100 ? Math.round(rawWarn) : 80;
+      const rawTheme = data.settings && data.settings.theme;
+      const theme = ["system", "light", "dark"].includes(rawTheme) ? rawTheme : "system";
+      const categories = normalizeCategories(data.settings && data.settings.categories);
       await db_default.setSetting("budget", budget);
       await db_default.setSetting("periodStart", periodStart);
       await db_default.setSetting("lastBackupAt", lastBackupAt);
-      state.settings = { budget, periodStart, lastBackupAt };
+      await db_default.setSetting("warnThreshold", warnThreshold);
+      await db_default.setSetting("theme", theme);
+      await db_default.setSetting("categories", categories);
+      state.settings = { budget, periodStart, lastBackupAt, warnThreshold, theme, categories };
+      applyTheme(theme);
       state.purchases = restoredPurchases;
       sortPurchases();
       refreshSuggestions();
@@ -4788,7 +5531,15 @@
         await db_default.clear("photos");
         await db_default.clear("settings");
         state.purchases = [];
-        state.settings = { budget: 0, periodStart: "month", lastBackupAt: "" };
+        state.settings = {
+          budget: 0,
+          periodStart: "month",
+          lastBackupAt: "",
+          warnThreshold: 80,
+          theme: "system",
+          categories: normalizeCategories()
+        };
+        applyTheme("system");
         fillSettingsForm();
         renderHeader();
         showToast("\u0647\u0645\u0647 \u062F\u0627\u062F\u0647\u200C\u0647\u0627 \u062D\u0630\u0641 \u0634\u062F.");
@@ -4809,7 +5560,13 @@
     <p><b>\u0646\u06A9\u062A\u0647:</b> \xAB\u0628\u0647 \u0642\u06CC\u0645\u062A ...\xBB \u0642\u06CC\u0645\u062A \u06A9\u0644 \u0627\u0633\u062A \u0648 \xAB\u0647\u0631 \u06A9\u06CC\u0644\u0648 ...\xBB \u06CC\u0627 \xAB\u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F ...\xBB \u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F \u0631\u0627 \u0645\u0634\u062E\u0635 \u0645\u06CC\u200C\u06A9\u0646\u062F.</p>
     <p>\u062F\u0631 \u0645\u0631\u0648\u0631\u06AF\u0631 \u06A9\u0627\u0645\u067E\u06CC\u0648\u062A\u0631\u060C \u062B\u0628\u062A \u0635\u0648\u062A\u06CC \u0641\u0639\u0627\u0644 \u0646\u06CC\u0633\u062A\u061B \u0627\u0632 \u06A9\u0627\u062F\u0631 \xAB\u062C\u0645\u0644\u0647 \u0631\u0627 \u062A\u0627\u06CC\u067E \u06A9\u0646\u06CC\u062F\xBB \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u06A9\u0646\u06CC\u062F \u062A\u0627 \u0647\u0645\u0627\u0646 \u062A\u0628\u062F\u06CC\u0644 \u0631\u0627 \u0628\u0628\u06CC\u0646\u06CC\u062F.</p>
     <p><b>\u062E\u0648\u0627\u0646\u062F\u0646 \u062E\u0648\u062F\u06A9\u0627\u0631 \u0639\u06A9\u0633 \u0641\u0627\u06A9\u062A\u0648\u0631 \u0648 \u0641\u06CC\u0634 (\u0627\u0646\u062F\u0631\u0648\u06CC\u062F):</b> \u0628\u0639\u062F \u0627\u0632 \u06AF\u0631\u0641\u062A\u0646 \u0639\u06A9\u0633 \u06CC\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u0627\u0632 \u06AF\u0627\u0644\u0631\u06CC\u060C \u0645\u062A\u0646 \u0639\u06A9\u0633 \u0631\u0648\u06CC \u06AF\u0648\u0634\u06CC \u0648 \u0628\u062F\u0648\u0646 \u0627\u06CC\u0646\u062A\u0631\u0646\u062A \u062E\u0648\u0627\u0646\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F \u0648 \u0645\u0628\u0644\u063A\u060C \u0641\u0631\u0648\u0634\u06AF\u0627\u0647 \u0648 \u062A\u0627\u0631\u06CC\u062E \u0628\u0647\u200C\u0635\u0648\u0631\u062A \u067E\u06CC\u0634\u0646\u0647\u0627\u062F \u0646\u0634\u0627\u0646 \u062F\u0627\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u0646\u062F. \u0627\u06CC\u0646 \u067E\u06CC\u0634\u0646\u0647\u0627\u062F\u0647\u0627 \u062E\u0648\u062F\u06A9\u0627\u0631 \u0630\u062E\u06CC\u0631\u0647 \u0646\u0645\u06CC\u200C\u0634\u0648\u0646\u062F\u061B \u0628\u0627 \u0632\u062F\u0646 \xAB\u0627\u0639\u0645\u0627\u0644 \u062F\u0631 \u0641\u0631\u0645\xBB \u062F\u0631 \u0641\u0631\u0645 \u0642\u0631\u0627\u0631 \u0645\u06CC\u200C\u06AF\u06CC\u0631\u0646\u062F \u0648 \u0634\u0645\u0627 \u0642\u0628\u0644 \u0627\u0632 \u0630\u062E\u06CC\u0631\u0647 \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F \u0622\u0646\u200C\u0647\u0627 \u0631\u0627 \u0628\u0631\u0631\u0633\u06CC \u0648 \u0627\u0635\u0644\u0627\u062D \u06A9\u0646\u06CC\u062F. \u062F\u0642\u062A \u062E\u0648\u0627\u0646\u062F\u0646 \u0628\u0647 \u06A9\u06CC\u0641\u06CC\u062A \u0648 \u0646\u0648\u0631 \u0639\u06A9\u0633 \u0628\u0633\u062A\u06AF\u06CC \u062F\u0627\u0631\u062F\u061B \u0627\u06AF\u0631 \u0645\u0628\u0644\u063A \u062F\u0631 \u0639\u06A9\u0633 \u0631\u06CC\u0627\u0644 \u0628\u0627\u0634\u062F\u060C \u067E\u06CC\u0634\u0646\u0647\u0627\u062F \u0628\u0647 \u062A\u0648\u0645\u0627\u0646 \u062A\u0628\u062F\u06CC\u0644 \u0645\u06CC\u200C\u0634\u0648\u062F.</p>
-    <p><b>\u0627\u06A9\u0633\u0644:</b> \u0641\u0627\u06CC\u0644 \u0648\u0631\u0648\u062F \u0628\u0627\u06CC\u062F \u0633\u062A\u0648\u0646\u200C\u0647\u0627\u06CC \xAB\u0646\u0627\u0645 \u062E\u0631\u06CC\u062F\xBB\u060C \xAB\u0648\u0627\u062D\u062F\xBB \u0648 \xAB\u06A9\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u062E\u0631\u06CC\u062F\xBB \u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u062F. \u0631\u062F\u06CC\u0641\u200C\u0647\u0627\u06CC \u0628\u062F\u0648\u0646 \u0642\u06CC\u0645\u062A \u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u06A9\u0645\u06CC\u0644 \u062B\u0628\u062A \u0645\u06CC\u200C\u0634\u0648\u0646\u062F.</p>
+    <p><b>\u062E\u0648\u0627\u0646\u062F\u0646 \u0627\u0642\u0644\u0627\u0645 \u0641\u0627\u06A9\u062A\u0648\u0631:</b> \u0628\u0639\u062F \u0627\u0632 \u062E\u0648\u0627\u0646\u062F\u0646 \u0639\u06A9\u0633 \u0641\u0627\u06A9\u062A\u0648\u0631\u060C \u0627\u06AF\u0631 \u0646\u0627\u0645 \u06A9\u0627\u0644\u0627\u0647\u0627 \u0648 \u0642\u06CC\u0645\u062A \u0647\u0631 \u0631\u062F\u06CC\u0641 \u0642\u0627\u0628\u0644 \u062A\u0634\u062E\u06CC\u0635 \u0628\u0627\u0634\u062F\u060C \u0641\u0647\u0631\u0633\u062A \u0627\u0642\u0644\u0627\u0645 \u0646\u0634\u0627\u0646 \u062F\u0627\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F. \u0647\u0631 \u0642\u0644\u0645\u06CC \u0631\u0627 \u06A9\u0647 \u062E\u0648\u0627\u0633\u062A\u06CC\u062F \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F \u0648 \xAB\u062B\u0628\u062A \u0627\u0642\u0644\u0627\u0645 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647\xBB \u0631\u0627 \u0628\u0632\u0646\u06CC\u062F \u062A\u0627 \u0647\u0631 \u06A9\u062F\u0627\u0645 \u0628\u0647\u200C\u0639\u0646\u0648\u0627\u0646 \u06CC\u06A9 \u062E\u0631\u06CC\u062F \u062C\u062F\u0627\u06AF\u0627\u0646\u0647 \u062B\u0628\u062A \u0634\u0648\u062F. \u062F\u0642\u062A \u0622\u0646 \u0628\u0647 \u06A9\u06CC\u0641\u06CC\u062A \u0639\u06A9\u0633 \u0628\u0633\u062A\u06AF\u06CC \u062F\u0627\u0631\u062F\u061B \u0647\u0645\u06CC\u0634\u0647 \u0641\u0647\u0631\u0633\u062A \u0631\u0627 \u0628\u0631\u0631\u0633\u06CC \u06A9\u0646\u06CC\u062F.</p>
+    <p><b>\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC \u0648 \u0628\u0648\u062F\u062C\u0647 \u0647\u0631 \u062F\u0633\u062A\u0647:</b> \u062F\u0631 \u0641\u0631\u0645 \u062B\u0628\u062A \u062E\u0631\u06CC\u062F \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F \u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC \u0631\u0627 \u0627\u0646\u062A\u062E\u0627\u0628 \u06A9\u0646\u06CC\u062F. \u062F\u0631 \u062A\u0646\u0638\u06CC\u0645\u0627\u062A\u060C \u062F\u0633\u062A\u0647\u200C\u0647\u0627 \u0648 \u0628\u0648\u062F\u062C\u0647 \u0647\u0631 \u062F\u0633\u062A\u0647 \u0631\u0627 \u062A\u0639\u06CC\u06CC\u0646 \u06A9\u0646\u06CC\u062F. \u062F\u0631 \u06AF\u0632\u0627\u0631\u0634\u060C \u0647\u0632\u06CC\u0646\u0647 \u0647\u0631 \u062F\u0633\u062A\u0647 \u0628\u0627 \u0628\u0648\u062F\u062C\u0647\u200C\u0627\u0634 \u0645\u0642\u0627\u06CC\u0633\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F.</p>
+    <p><b>\u0647\u0634\u062F\u0627\u0631 \u0633\u0642\u0641 \u062A\u0646\u062E\u0648\u0627\u0647:</b> \u062F\u0631 \u062A\u0646\u0638\u06CC\u0645\u0627\u062A \u062A\u0639\u06CC\u06CC\u0646 \u06A9\u0646\u06CC\u062F \u0648\u0642\u062A\u06CC \u0647\u0632\u06CC\u0646\u0647 \u062F\u0648\u0631\u0647 \u0628\u0647 \u0686\u0646\u062F \u062F\u0631\u0635\u062F \u062A\u0646\u062E\u0648\u0627\u0647 \u0631\u0633\u06CC\u062F \u0647\u0634\u062F\u0627\u0631 \u0646\u0645\u0627\u06CC\u0634 \u062F\u0627\u062F\u0647 \u0634\u0648\u062F (\u067E\u06CC\u0634\u200C\u0641\u0631\u0636 \u06F8\u06F0\u066A). \u0627\u06AF\u0631 \u0639\u062F\u062F \u0631\u0627 \u06F0 \u0628\u06AF\u0630\u0627\u0631\u06CC\u062F\u060C \u0647\u0634\u062F\u0627\u0631 \u062E\u0627\u0645\u0648\u0634 \u0645\u06CC\u200C\u0634\u0648\u062F.</p>
+    <p><b>\u062E\u0631\u0648\u062C\u06CC PDF \u06AF\u0632\u0627\u0631\u0634:</b> \u062F\u0631 \u0635\u0641\u062D\u0647 \u06AF\u0632\u0627\u0631\u0634\u060C \u0628\u0627 \u062F\u06A9\u0645\u0647 \xAB\u062E\u0631\u0648\u062C\u06CC PDF \u06AF\u0632\u0627\u0631\u0634 \u062F\u0648\u0631\u0647\xBB\u060C \u0627\u0632 \u0628\u0627\u0632\u0647 \u0627\u0646\u062A\u062E\u0627\u0628\u200C\u0634\u062F\u0647 (\u0627\u0645\u0631\u0648\u0632\u060C \u0627\u06CC\u0646 \u0645\u0627\u0647 \u06CC\u0627 \u0647\u0645\u0647) \u06CC\u06A9 \u0641\u0627\u06CC\u0644 PDF \u0628\u0627 \u062E\u0644\u0627\u0635\u0647\u060C \u062F\u0633\u062A\u0647\u200C\u0647\u0627\u060C \u0641\u0631\u0648\u0634\u06AF\u0627\u0647\u200C\u0647\u0627 \u0648 \u0641\u0647\u0631\u0633\u062A \u062E\u0631\u06CC\u062F\u0647\u0627 \u0633\u0627\u062E\u062A\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F.</p>
+    <p><b>\u0628\u0631\u06AF\u0631\u062F\u0627\u0646\u062F\u0646 \u062D\u0630\u0641:</b> \u0628\u0639\u062F \u0627\u0632 \u062D\u0630\u0641 \u06CC\u06A9 \u062E\u0631\u06CC\u062F\u060C \u062A\u0627 \u06F8 \u062B\u0627\u0646\u06CC\u0647 \u062F\u06A9\u0645\u0647 \xAB\u0628\u0631\u06AF\u0631\u062F\u0627\u0646\u062F\u0646\xBB \u0646\u0645\u0627\u06CC\u0634 \u062F\u0627\u062F\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F \u0648 \u062E\u0631\u06CC\u062F \u0648 \u0639\u06A9\u0633\u200C\u0647\u0627\u06CC \u0622\u0646 \u0628\u0631\u0645\u06CC\u200C\u06AF\u0631\u062F\u0646\u062F.</p>
+    <p><b>\u0648\u06CC\u062C\u062A \u0635\u0641\u062D\u0647 \u0627\u0635\u0644\u06CC \u0648 \u062D\u0627\u0644\u062A \u062A\u06CC\u0631\u0647:</b> \u062F\u0631 \u0635\u0641\u062D\u0647 \u0627\u0635\u0644\u06CC \u06AF\u0648\u0634\u06CC \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F \u0648\u06CC\u062C\u062A \xAB\u062A\u0646\u062E\u0648\u0627\u0647 \u0645\u0646\xBB \u0631\u0627 \u0627\u0636\u0627\u0641\u0647 \u06A9\u0646\u06CC\u062F \u062A\u0627 \u0645\u0627\u0646\u062F\u0647\u060C \u062A\u0646\u062E\u0648\u0627\u0647 \u0648 \u0647\u0632\u06CC\u0646\u0647 \u062F\u0648\u0631\u0647 \u0631\u0627 \u0628\u0628\u06CC\u0646\u06CC\u062F. \u062D\u0627\u0644\u062A \u0646\u0645\u0627\u06CC\u0634 (\u0631\u0648\u0634\u0646\u060C \u062A\u06CC\u0631\u0647 \u06CC\u0627 \u0647\u0645\u0627\u0647\u0646\u06AF \u0628\u0627 \u06AF\u0648\u0634\u06CC) \u062F\u0631 \u062A\u0646\u0638\u06CC\u0645\u0627\u062A \u0627\u0646\u062A\u062E\u0627\u0628 \u0645\u06CC\u200C\u0634\u0648\u062F.</p>
+    <p><b>\u0627\u06A9\u0633\u0644:</b> \u0641\u0627\u06CC\u0644 \u0648\u0631\u0648\u062F \u0628\u0627\u06CC\u062F \u0633\u062A\u0648\u0646\u200C\u0647\u0627\u06CC \xAB\u0646\u0627\u0645 \u062E\u0631\u06CC\u062F\xBB\u060C \xAB\u0648\u0627\u062D\u062F\xBB \u0648 \xAB\u06A9\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u062E\u0631\u06CC\u062F\xBB \u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u062F. \u0633\u062A\u0648\u0646 \u0627\u062E\u062A\u06CC\u0627\u0631\u06CC \xAB\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC\xBB \u0647\u0645 \u062E\u0648\u0627\u0646\u062F\u0647 \u0648 \u062F\u0631 \u062E\u0631\u0648\u062C\u06CC \u0627\u06A9\u0633\u0644 \u0646\u0648\u0634\u062A\u0647 \u0645\u06CC\u200C\u0634\u0648\u062F. \u0631\u062F\u06CC\u0641\u200C\u0647\u0627\u06CC \u0628\u062F\u0648\u0646 \u0642\u06CC\u0645\u062A \u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u06A9\u0645\u06CC\u0644 \u062B\u0628\u062A \u0645\u06CC\u200C\u0634\u0648\u0646\u062F.</p>
     <p><b>\u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u200C\u06AF\u06CC\u0631\u06CC:</b> \u062F\u0627\u062F\u0647\u200C\u0647\u0627 \u0648 \u0639\u06A9\u0633\u200C\u0647\u0627 \u0641\u0642\u0637 \u0631\u0648\u06CC \u0647\u0645\u06CC\u0646 \u06AF\u0648\u0634\u06CC \u0630\u062E\u06CC\u0631\u0647 \u0645\u06CC\u200C\u0634\u0648\u0646\u062F. \u067E\u06CC\u0634 \u0627\u0632 \u062D\u0630\u0641 \u0628\u0631\u0646\u0627\u0645\u0647 \u06CC\u0627 \u062A\u063A\u06CC\u06CC\u0631 \u06AF\u0648\u0634\u06CC\u060C \u0627\u0632 \xAB\u067E\u0634\u062A\u06CC\u0628\u0627\u0646 \u06A9\u0627\u0645\u0644\xBB \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u06A9\u0646\u06CC\u062F.</p>`;
     openModal("modal-about");
   }
@@ -4864,6 +5621,21 @@
           break;
         case "save-settings":
           await saveSettings();
+          break;
+        case "add-category":
+          addCategoryRow();
+          break;
+        case "remove-category":
+          removeCategoryRow(Number(el.dataset.idx));
+          break;
+        case "export-pdf":
+          await exportPdfFlow();
+          break;
+        case "undo-delete":
+          await undoDelete();
+          break;
+        case "apply-ocr-items":
+          await applyOcrItems();
           break;
         case "export-excel":
           await exportExcelFlow();
@@ -5000,23 +5772,31 @@
   }
   async function init() {
     try {
-      const [purchases, budget, period, lastBackupAt] = await Promise.all([
+      const [purchases, budget, period, lastBackupAt, warnThreshold, theme, categories] = await Promise.all([
         db_default.all("purchases"),
         db_default.getSetting("budget", 0),
         db_default.getSetting("periodStart", "month"),
-        db_default.getSetting("lastBackupAt", "")
+        db_default.getSetting("lastBackupAt", ""),
+        db_default.getSetting("warnThreshold", 80),
+        db_default.getSetting("theme", "system"),
+        db_default.getSetting("categories", null)
       ]);
       state.purchases = purchases.map(normalizePurchase);
       sortPurchases();
+      const wt = Number(warnThreshold);
       state.settings = {
         budget: Math.max(0, Number(budget) || 0),
         periodStart: ["month", "monthly", "all"].includes(period) ? period : "month",
-        lastBackupAt: lastBackupAt && Number.isFinite(new Date(lastBackupAt).getTime()) ? String(lastBackupAt) : ""
+        lastBackupAt: lastBackupAt && Number.isFinite(new Date(lastBackupAt).getTime()) ? String(lastBackupAt) : "",
+        warnThreshold: Number.isFinite(wt) && wt >= 0 && wt <= 100 ? Math.round(wt) : 80,
+        theme: ["system", "light", "dark"].includes(theme) ? theme : "system",
+        categories: normalizeCategories(categories)
       };
     } catch (err) {
       console.error("init db failed", err);
       showToast("\u062E\u0637\u0627 \u062F\u0631 \u0628\u0627\u0632 \u06A9\u0631\u062F\u0646 \u062F\u06CC\u062A\u0627\u0628\u06CC\u0633 \u0645\u062D\u0644\u06CC.");
     }
+    applyTheme(state.settings.theme || "system");
     setSpeechHandlers(speechHandlers);
     bindEvents();
     switchView("dashboard");

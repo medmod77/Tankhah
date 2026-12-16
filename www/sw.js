@@ -1,5 +1,5 @@
 // سرویس‌ورکر برای اجرای آفلاین وب‌اپ (در نسخه اندروید استفاده نمی‌شود)
-const CACHE = 'tankhah-v1';
+const CACHE = 'tankhah-v2';
 const ASSETS = [
   './',
   './index.html',

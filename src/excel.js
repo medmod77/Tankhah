@@ -27,6 +27,7 @@ const HEADER_ALIASES = {
   store: ['فروشگاه خرید', 'نام فروشگاه', 'فروشگاه', 'فروشنده', 'مغازه', 'تامین کننده'],
   unitPrice: ['قیمت واحد', 'قیمت هر واحد', 'نرخ واحد', 'نرخ', 'قیمت هر کیلو'],
   total: ['قیمت کل خرید', 'قیمت کل', 'قیمت خرید', 'مبلغ کل', 'مبلغ خرید', 'جمع کل', 'قیمت', 'مبلغ', 'جمع'],
+  category: ['دسته بندی', 'دسته‌بندی', 'دسته', 'گروه', 'گروه خرید', 'دسته خرید'],
   note: ['توضیحات', 'توضیح', 'یادداشت', 'شرح'],
   date: ['تاریخ خرید', 'تاریخ شمسی', 'تاریخ'],
   status: ['وضعیت', 'وضعیت خرید', 'وضعیت تکمیل'],
@@ -197,6 +198,7 @@ export function parseImportRows(rows, existingPurchases = [], fallbackDate = tod
     const requestCode = cellText(getCell(row, 'code'));
     const store = cellText(getCell(row, 'store'));
     const note = cellText(getCell(row, 'note'));
+    const category = cellText(getCell(row, 'category'));
 
     let qty = parseNumberCell(getCell(row, 'qty'));
     if (!(qty > 0)) qty = 1;
@@ -212,7 +214,7 @@ export function parseImportRows(rows, existingPurchases = [], fallbackDate = tod
     const date = parseDateCell(getCell(row, 'date'), fallbackDate);
 
     const rec = {
-      name, qty, unit, store, unitPrice, totalPrice: total, requestCode, note, date, status,
+      name, qty, unit, store, category, unitPrice, totalPrice: total, requestCode, note, date, status,
       source: 'excel', photoCount: 0,
     };
     const key = duplicateKey(name, unit, requestCode);
@@ -261,7 +263,7 @@ function appendHelpSheet(wb, lines) {
 export function exportExcel(purchases) {
   const X = getXLSX();
   const headers = [
-    'ردیف', 'نام خرید', 'تعداد', 'واحد', 'فروشگاه', 'قیمت واحد (تومان)', 'قیمت کل خرید (تومان)',
+    'ردیف', 'نام خرید', 'دسته‌بندی', 'تعداد', 'واحد', 'فروشگاه', 'قیمت واحد (تومان)', 'قیمت کل خرید (تومان)',
     'کد درخواست خرید', 'تاریخ خرید (شمسی)', 'تاریخ میلادی', 'توضیحات', 'وضعیت',
     'تعداد فاکتور و فیش', 'منبع ثبت', 'تاریخ ثبت',
   ];
@@ -273,6 +275,7 @@ export function exportExcel(purchases) {
   const rows = sorted.map((p, i) => [
     i + 1,
     p.name || '',
+    p.category || '',
     Number(p.qty) || 0,
     p.unit || '',
     p.store || '',
@@ -289,7 +292,7 @@ export function exportExcel(purchases) {
   ]);
   const ws = X.utils.aoa_to_sheet([headers, ...rows]);
   ws['!cols'] = [
-    { wch: 6 }, { wch: 24 }, { wch: 8 }, { wch: 10 }, { wch: 20 }, { wch: 16 }, { wch: 18 },
+    { wch: 6 }, { wch: 24 }, { wch: 14 }, { wch: 8 }, { wch: 10 }, { wch: 20 }, { wch: 16 }, { wch: 18 },
     { wch: 18 }, { wch: 18 }, { wch: 14 }, { wch: 30 }, { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 18 },
   ];
   ws['!autofilter'] = {
@@ -303,10 +306,10 @@ export function exportExcel(purchases) {
 
 export function buildImportTemplate() {
   const X = getXLSX();
-  const headers = ['نام خرید', 'واحد', 'کد درخواست خرید', 'تعداد', 'فروشگاه', 'قیمت واحد', 'قیمت کل خرید', 'تاریخ خرید', 'توضیحات'];
+  const headers = ['نام خرید', 'واحد', 'کد درخواست خرید', 'دسته‌بندی', 'تعداد', 'فروشگاه', 'قیمت واحد', 'قیمت کل خرید', 'تاریخ خرید', 'توضیحات'];
   const ws = X.utils.aoa_to_sheet([headers]);
   ws['!cols'] = [
-    { wch: 24 }, { wch: 12 }, { wch: 18 }, { wch: 8 }, { wch: 20 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 30 },
+    { wch: 24 }, { wch: 12 }, { wch: 18 }, { wch: 14 }, { wch: 8 }, { wch: 20 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 30 },
   ];
   const wb = X.utils.book_new();
   X.utils.book_append_sheet(wb, ws, 'ورود');
@@ -314,7 +317,7 @@ export function buildImportTemplate() {
     ['راهنمای فایل ورود اکسل - تنخواه من'],
     [''],
     ['ستون‌های اصلی: نام خرید، واحد، کد درخواست خرید'],
-    ['ستون‌های اختیاری: تعداد، فروشگاه، قیمت واحد، قیمت کل خرید، تاریخ خرید، توضیحات'],
+    ['ستون‌های اختیاری: دسته‌بندی، تعداد، فروشگاه، قیمت واحد، قیمت کل خرید، تاریخ خرید، توضیحات'],
     [''],
     ['۱) اطلاعات را در شیت «ورود» و زیر همین سرستون‌ها وارد کنید.'],
     ['۲) ردیف‌هایی که قیمت کل خرید آن‌ها خالی یا صفر باشد، «در انتظار تکمیل» ثبت می‌شوند.'],
@@ -324,9 +327,9 @@ export function buildImportTemplate() {
     ['۶) ردیف‌های تکراری (نام خرید + واحد + کد درخواست خرید یکسان) هنگام ورود قابل رد کردن هستند.'],
     [''],
     ['نمونه ردیف برای درک بهتر (این ردیف‌ها را در شیت «ورود» وارد نکنید):'],
-    ['نام خرید', 'واحد', 'کد درخواست خرید', 'تعداد', 'فروشگاه', 'قیمت واحد', 'قیمت کل خرید', 'تاریخ خرید', 'توضیحات'],
-    ['سیب درختی', 'کیلو', '1234', '2', 'فروشگاه رفاه', '25000', '50000', '۱۴۰۵/۰۹/۲۴', 'خرید هفتگی'],
-    ['شیر', 'بسته', '1235', '', '', '', '', '', 'بعد از خرید تکمیل شود'],
+    ['نام خرید', 'واحد', 'کد درخواست خرید', 'دسته‌بندی', 'تعداد', 'فروشگاه', 'قیمت واحد', 'قیمت کل خرید', 'تاریخ خرید', 'توضیحات'],
+    ['سیب درختی', 'کیلو', '1234', 'خوراکی', '2', 'فروشگاه رفاه', '25000', '50000', '۱۴۰۵/۰۹/۲۴', 'خرید هفتگی'],
+    ['شیر', 'بسته', '1235', 'خوراکی', '', '', '', '', '', 'بعد از خرید تکمیل شود'],
   ]);
   const out = X.write(wb, { bookType: 'xlsx', type: 'array' });
   return out instanceof ArrayBuffer ? out : new Uint8Array(out).buffer;

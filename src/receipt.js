@@ -400,3 +400,134 @@ export function extractReceiptInfo(rawText) {
     rawText: original,
   };
 }
+
+// ---------- خواندن اقلام ردیفی فاکتور ----------
+const ITEM_SKIP_RE = /(?:جمع|مبلغ|قابل\s+پرداخت|پرداخت|بدهی|مانده|تخفیف|مالیات|عوارض|کرایه|اجرت|نقدی|کارت|تراکنش|موجودی|فاکتور|رسید|فیش|صورت\s*حساب|صورتحساب|تاریخ|ساعت|تلفن|موبایل|آدرس|شعبه|صندوق|شماره|\bکد\b|شناسه|اقتصادی|پستی|خریدار|مشتری|فروشنده|فروشگاه|ایمیل|www|اینستاگرام|تلگرام|بانک|حساب|سفارش|پیگیری|مرجع|ردیف|شرح\s+کالا|نام\s+کالا|قیمت\s+واحد|قیمت\s+کل|تعداد|واحد|کالا|اقلام|جزئیات|مشخصات|پذیرنده|پایانه|عابربانک)/i;
+const ITEM_HEADER_RE = /^(?:ردیف|شرح|نام\s+کالا|کالا|تعداد|واحد|قیمت|مبلغ|جمع|اقلام|جزئیات)/;
+const ITEM_UNIT_RE = /(کیلوگرم|کیلو|گرم|عدد|بسته|لیتر|متر|کارتن|جعبه|دستگاه|جلد|شانه|بطری|قوطی|کیسه|حلقه|ورق|تخته|جفت|عددی)/;
+
+function itemKey(name, total) {
+  return cleanLine(name).replace(/\s+/g, ' ').toLowerCase() + '|' + Math.round(total);
+}
+
+export function extractReceiptItems(rawText) {
+  const lines = normalizeLines(String(rawText || ''));
+  const items = [];
+  const seen = new Set();
+  if (!lines.length) return items;
+
+  const numbersOf = (lineText) => {
+    const out = [];
+    const masked = maskNonAmount(lineText);
+    NUMBER_RE.lastIndex = 0;
+    let m;
+    while ((m = NUMBER_RE.exec(masked)) !== null) {
+      const raw = m[0];
+      const val = parseAmountToken(raw);
+      if (!(val > 0)) continue;
+      const start = m.index;
+      const end = start + raw.length;
+      const before = lineText.slice(Math.max(0, start - 14), start);
+      const after = lineText.slice(end, end + 14);
+      const wordB = (before.match(CURRENCY_RE) || [''])[0];
+      const wordA = (after.match(CURRENCY_RE) || [''])[0];
+      const isRial = RIAL_RE.test(wordB) || RIAL_RE.test(wordA);
+      out.push({ raw, val, start, end, toman: isRial ? val * 0.1 : val });
+    }
+    return out;
+  };
+
+  const addItem = (nameRaw, nums, lineForUnit) => {
+    if (items.length >= 25) return;
+    let name = cleanLine(nameRaw)
+      .replace(/^[\d\s.\-–—•*#|]+/, '')
+      .replace(/[:：\-–—|]+$/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    if (!name || name.length < 2 || name.length > 60) return;
+    if (!/[\u0600-\u06FFA-Za-z]{2,}/.test(name)) return;
+    if (ITEM_SKIP_RE.test(name)) return;
+    if (DOC_TITLES_RE.test(name)) return;
+
+    const vals = nums.filter(n => n.toman >= 100 && n.toman <= 1e12);
+    if (!vals.length) return;
+    let qty = 1;
+    let total = 0;
+    let unitPrice = 0;
+    const isSmallInt = (n) => Number.isInteger(n.val) && n.val >= 1 && n.val <= 1000 && !hasGroupSeparator(n.raw);
+
+    if (vals.length === 1) {
+      total = vals[0].toman;
+    } else if (vals.length === 2) {
+      const [a, b] = vals;
+      if (isSmallInt(a) && a.val * 1000 <= b.toman) {
+        qty = a.val; total = b.toman; unitPrice = total / qty;
+      } else if (isSmallInt(b) && b.val * 1000 <= a.toman) {
+        qty = b.val; total = a.toman * b.val; unitPrice = a.toman;
+      } else {
+        total = b.toman;
+        if (a.toman > 0 && a.toman < total) unitPrice = a.toman;
+      }
+    } else {
+      total = vals[vals.length - 1].toman;
+      for (const c of vals.slice(0, -1)) {
+        if (isSmallInt(c) && c.toman * 1000 <= total * 1.05) { qty = c.val; break; }
+      }
+      unitPrice = qty > 0 ? total / qty : total;
+    }
+    total = Math.round(total);
+    if (!(total >= 100) || total > 1e12) return;
+    if (!(qty > 0)) qty = 1;
+    if (!(unitPrice > 0)) unitPrice = total / qty;
+    unitPrice = Math.round(unitPrice * 100) / 100;
+
+    const unitMatch = ITEM_UNIT_RE.exec(lineForUnit || '');
+    const unit = unitMatch ? unitMatch[1] : '';
+    const key = itemKey(name, total);
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push({
+      name: name.slice(0, 60),
+      qty,
+      unit,
+      unitPrice,
+      totalPrice: total,
+    });
+  };
+
+  for (let li = 0; li < lines.length; li += 1) {
+    const line = lines[li];
+    if (!line || line.length < 3) continue;
+    if (ITEM_HEADER_RE.test(line) && !/\d{3,}/.test(line)) continue;
+    if (ITEM_SKIP_RE.test(line)) continue;
+
+    let nums = numbersOf(line);
+    let nameSource = line;
+    let unitLine = line;
+    if (!nums.length) {
+      if (!/[\u0600-\u06FFA-Za-z]{2,}/.test(line)) continue;
+      const next = lines[li + 1];
+      if (!next || !isValueOnlyLine(next)) continue;
+      const nextNums = numbersOf(next);
+      if (!nextNums.length) continue;
+      nums = nextNums;
+      nameSource = line;
+      unitLine = line + ' ' + next;
+    }
+    if (!nums.length) continue;
+    const cut = nums[0].start;
+    let name = nameSource.slice(0, cut).trim();
+    if (!name || !/[\u0600-\u06FFA-Za-z]{2,}/.test(name)) {
+      name = nameSource
+        .replace(NUMBER_RE, ' ')
+        .replace(/(?:ریال|تومان|تومن|IRR|IRT)/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+    // اگر نام فقط شامل کلمه واحد باشد، فاکتور قبول نشود
+    if (name && ITEM_UNIT_RE.test(name) && name.replace(ITEM_UNIT_RE, '').replace(/\s+/g, '').length < 2) continue;
+    addItem(name, nums, unitLine);
+  }
+
+  return items;
+}

@@ -1,8 +1,8 @@
 // پل ارتباطی با موتور آفلاین خواندن متن عکس (Tesseract) در اندروید
 import { registerPlugin, Capacitor } from '@capacitor/core';
-import { extractReceiptInfo } from './receipt.js';
+import { extractReceiptInfo, extractReceiptItems } from './receipt.js';
 
-export { extractReceiptInfo };
+export { extractReceiptInfo, extractReceiptItems };
 
 const ReceiptOcr = registerPlugin('ReceiptOcr');
 
