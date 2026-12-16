@@ -1,35 +1,24 @@
-# Gradle files
+# وابستگی‌ها و ابزارها
+node_modules/
+.freebuff/
+
+# خروجی ساخت و فایل نصبی (APK در بخش Releases گیت‌هاب قرار می‌گیرد)
+dist/
+*.apk
+*.aab
+*.zip
+
+# فایل‌های ساخت اندروید
 .gradle/
 build/
 .kotlin/
-
-# Local configuration file (sdk path, etc)
 local.properties
-
-# Log/OS Files
-*.log
-
-# Android Studio generated files and folders
+*.iml
+.idea/
 captures/
 .externalNativeBuild/
 .cxx/
-*.aab
-*.apk
-output-metadata.json
-
-# IntelliJ
-*.iml
-.idea/
-misc.xml
-deploymentTargetDropDown.xml
-render.experimental.xml
-
-# Keystore files
+*.log
+*.hprof
 *.jks
 *.keystore
-
-# Google Services (e.g. APIs or Firebase)
-google-services.json
-
-# Android Profiling
-*.hprof

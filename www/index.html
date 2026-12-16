@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="ثبت لحظه‌ای خرید و تنخواه، کاملاً آفلاین">
+  <title>تنخواه من</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="topbar-title">
+      <span class="logo">ت</span>
+      <div>
+        <div class="app-name">تنخواه من</div>
+        <div class="app-sub" id="header-sub">ثبت لحظه‌ای خرید</div>
+      </div>
+    </div>
+    <div class="balance-chip" id="balance-chip">—</div>
+  </header>
+
+  <main id="views">
+    <!-- داشبورد -->
+    <section class="view" id="view-dashboard">
+      <div class="hero-card">
+        <div class="hero-label">مانده تنخواه</div>
+        <div class="hero-value" id="dash-remaining">۰</div>
+        <div class="hero-row">
+          <div><span>تنخواه دوره</span><b id="dash-budget">۰</b></div>
+          <div><span>هزینه دوره</span><b id="dash-spent">۰</b></div>
+        </div>
+        <div class="progress"><div class="progress-bar" id="dash-progress"></div></div>
+      </div>
+
+      <div id="backup-alert" class="backup-alert hidden"></div>
+
+      <div class="quick-actions">
+        <button class="quick-btn" data-action="new-voice"><span class="qi">🎙️</span><span>ثبت صوتی</span></button>
+        <button class="quick-btn" data-action="new-manual"><span class="qi">✏️</span><span>ثبت دستی</span></button>
+        <button class="quick-btn" data-action="new-photo"><span class="qi">📷</span><span>عکس فاکتور</span></button>
+        <button class="quick-btn" data-action="show-import"><span class="qi">📥</span><span>ورود اکسل</span></button>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-num" id="dash-count">۰</div><div class="stat-lbl">کل خریدها</div></div>
+        <div class="stat-card warn"><div class="stat-num" id="dash-pending">۰</div><div class="stat-lbl">در انتظار تکمیل</div></div>
+        <div class="stat-card"><div class="stat-num" id="dash-today">۰</div><div class="stat-lbl">خرید امروز</div></div>
+        <div class="stat-card"><div class="stat-num" id="dash-photos">۰</div><div class="stat-lbl">فاکتور ثبت‌شده</div></div>
+      </div>
+
+      <div class="section-head">
+        <h3>در انتظار تکمیل</h3>
+        <button class="link-btn" data-action="filter-pending">همه</button>
+      </div>
+      <div id="dash-pending-list" class="card-list"></div>
+
+      <div class="section-head">
+        <h3>آخرین خریدها</h3>
+        <button class="link-btn" data-action="go-list">همه</button>
+      </div>
+      <div id="dash-recent-list" class="card-list"></div>
+    </section>
+
+    <!-- لیست خریدها -->
+    <section class="view hidden" id="view-list">
+      <div class="search-row">
+        <input type="search" id="search-input" class="input" placeholder="جستجو: نام کالا، فروشگاه، شماره درخواست...">
+        <select id="filter-status" class="input select">
+          <option value="all">همه</option>
+          <option value="done">تکمیل‌شده</option>
+          <option value="pending">در انتظار تکمیل</option>
+        </select>
+      </div>
+      <div class="list-summary" id="list-summary"></div>
+      <button type="button" class="btn small export-filtered-btn" data-action="export-filtered">📤 خروجی اکسل از فهرست فعلی</button>
+      <div id="purchase-list" class="card-list"></div>
+    </section>
+
+    <!-- گزارش‌ها -->
+    <section class="view hidden" id="view-reports">
+      <div class="seg" id="report-range">
+        <button class="seg-btn active" data-range="month">این ماه</button>
+        <button class="seg-btn" data-range="all">همه</button>
+        <button class="seg-btn" data-range="today">امروز</button>
+      </div>
+      <div class="report-cards" id="report-summary"></div>
+      <div class="list-summary" id="report-note"></div>
+      <div class="panel">
+        <h3>هزینه بر اساس فروشگاه</h3>
+        <div id="report-stores" class="bars"></div>
+      </div>
+      <div class="panel">
+        <h3>هزینه بر اساس شماره درخواست</h3>
+        <div id="report-codes" class="bars"></div>
+      </div>
+      <div class="panel">
+        <h3>پرخریدترین کالاها</h3>
+        <div id="report-items" class="bars"></div>
+      </div>
+      <div class="panel">
+        <h3>روند روزهای دوره</h3>
+        <div id="report-days" class="col-chart"></div>
+      </div>
+    </section>
+
+    <!-- تنظیمات -->
+    <section class="view hidden" id="view-settings">
+      <div class="panel">
+        <h3>تنخواه و دوره</h3>
+        <label class="field">
+          <span>مبلغ تنخواه (تومان)</span>
+          <input type="number" inputmode="numeric" id="set-budget" class="input" placeholder="مثلا 5000000">
+        </label>
+        <label class="field">
+          <span>شروع دوره</span>
+          <select id="set-period" class="input select">
+            <option value="month">ابتدای هر ماه شمسی</option>
+            <option value="monthly">ابتدای هر ماه میلادی</option>
+            <option value="all">کل خریدها (بدون محدودیت دوره)</option>
+          </select>
+        </label>
+        <button class="btn primary" data-action="save-settings">ذخیره تنظیمات</button>
+      </div>
+
+      <div class="panel">
+        <h3>اکسل و پشتیبان</h3>
+        <div id="backup-status" class="backup-status"></div>
+        <button class="btn" data-action="export-excel">📤 خروجی اکسل کامل</button>
+        <button class="btn" data-action="show-import">📥 ورود اکسل (نام، واحد، کد درخواست)</button>
+        <button class="btn" data-action="show-template">📄 ساخت فایل نمونه برای ورود</button>
+        <button class="btn" data-action="export-json">🗄️ پشتیبان کامل (شامل عکس‌ها)</button>
+        <button class="btn" data-action="import-json">♻️ بازیابی پشتیبان</button>
+        <button class="btn" data-action="show-about">ℹ️ راهنمای ثبت صوتی</button>
+      </div>
+
+      <div class="panel danger">
+        <h3>حذف داده‌ها</h3>
+        <button class="btn danger-btn" data-action="clear-all">حذف همه خریدها</button>
+      </div>
+    </section>
+
+    <!-- فرم ثبت / ویرایش -->
+    <section class="view hidden" id="view-form">
+      <div class="form-head">
+        <button class="icon-btn" type="button" data-action="close-form">→</button>
+        <h2 id="form-title">ثبت خرید</h2>
+        <button class="icon-btn danger-text hidden" type="button" id="form-delete" data-action="delete-current">حذف</button>
+      </div>
+
+      <div class="voice-box" id="voice-box">
+        <div class="voice-main">
+          <button class="mic-btn" type="button" id="mic-btn" data-action="toggle-voice">🎙️</button>
+          <div class="voice-info">
+            <div class="voice-title" id="voice-title">برای ثبت صوتی بزنید</div>
+            <div class="voice-hint" id="voice-hint">مثال: «دو کیلو سیب از فروشگاه رفاه به قیمت پنجاه هزار تومان درخواست خرید ۱۲۳۴»</div>
+          </div>
+        </div>
+        <div class="voice-text-row">
+          <input class="input" id="voice-text" placeholder="یا جمله را اینجا تایپ کنید...">
+          <button type="button" class="btn small primary" data-action="parse-text">تجزیه</button>
+        </div>
+        <div id="voice-transcript" class="voice-result hidden"></div>
+      </div>
+
+      <form id="purchase-form" autocomplete="off">
+        <div class="grid-2">
+          <label class="field span-2">
+            <span>نام خرید *</span>
+            <input class="input" id="f-name" list="item-list" required placeholder="مثلا سیب درختی">
+            <datalist id="item-list"></datalist>
+          </label>
+          <label class="field">
+            <span>تعداد</span>
+            <input class="input" id="f-qty" type="number" step="any" inputmode="decimal" value="1">
+          </label>
+          <label class="field">
+            <span>واحد</span>
+            <input class="input" id="f-unit" list="unit-list" placeholder="کیلو، عدد، بسته...">
+            <datalist id="unit-list">
+              <option>کیلو</option><option>عدد</option><option>بسته</option><option>گرم</option>
+              <option>لیتر</option><option>متر</option><option>کارتن</option><option>جعبه</option>
+              <option>دستگاه</option><option>جلد</option><option>شانه</option>
+            </datalist>
+          </label>
+          <label class="field span-2">
+            <span>فروشگاه / فروشنده</span>
+            <input class="input" id="f-store" list="store-list" placeholder="مثلا فروشگاه رفاه">
+            <datalist id="store-list"></datalist>
+          </label>
+          <label class="field">
+            <span>قیمت واحد (تومان)</span>
+            <input class="input" id="f-unitprice" type="number" inputmode="numeric" placeholder="0">
+          </label>
+          <label class="field">
+            <span>قیمت کل خرید (تومان)</span>
+            <input class="input" id="f-total" type="number" inputmode="numeric" placeholder="0">
+          </label>
+          <label class="field">
+            <span>شماره درخواست خرید</span>
+            <input class="input" id="f-code" placeholder="مثلا 1234">
+          </label>
+          <div class="field">
+            <span>تاریخ خرید (شمسی)</span>
+            <button type="button" class="input date-btn" id="f-date-btn" data-action="open-date-picker">—</button>
+            <input type="hidden" id="f-date">
+          </div>
+          <label class="field span-2">
+            <span>توضیحات</span>
+            <textarea class="input" id="f-note" rows="2" placeholder="توضیح بیشتر..."></textarea>
+          </label>
+        </div>
+
+        <div class="photo-box">
+          <div class="photo-head">
+            <span>فاکتور و فیش خرید</span>
+          </div>
+          <div class="photo-hint">در نسخه اندروید، پس از گرفتن عکس یا انتخاب از گالری، متن عکس خوانده می‌شود و مبلغ، فروشگاه و تاریخ پیشنهاد می‌شود. پیشنهادها فقط با تایید شما در فرم قرار می‌گیرند.</div>
+          <div class="photo-kind-row">
+            <span class="photo-kind-label">فاکتور خرید</span>
+            <div class="photo-btns">
+              <button type="button" class="btn small" data-action="pick-camera" data-kind="invoice">📷 دوربین</button>
+              <button type="button" class="btn small" data-action="pick-gallery" data-kind="invoice">🖼️ گالری</button>
+            </div>
+          </div>
+          <div class="photo-kind-row">
+            <span class="photo-kind-label">فیش خرید</span>
+            <div class="photo-btns">
+              <button type="button" class="btn small" data-action="pick-camera" data-kind="receipt">📷 دوربین</button>
+              <button type="button" class="btn small" data-action="pick-gallery" data-kind="receipt">🖼️ گالری</button>
+            </div>
+          </div>
+          <div id="photo-preview" class="photo-grid"></div>
+          <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
+          <input type="file" id="file-gallery" accept="image/*" multiple hidden>
+        </div>
+
+        <div id="ocr-card" class="ocr-card hidden" aria-live="polite"></div>
+
+        <label class="switch-row">
+          <span>خرید انجام و تکمیل شده است</span>
+          <input type="checkbox" id="f-status" checked>
+        </label>
+
+        <div class="form-actions">
+          <button type="button" class="btn" data-action="close-form">انصراف</button>
+          <button type="submit" class="btn primary">ذخیره خرید</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" id="bottom-nav">
+    <button class="nav-btn active" data-nav="dashboard"><span>🏠</span>داشبورد</button>
+    <button class="nav-btn" data-nav="list"><span>🧾</span>خریدها</button>
+    <button class="nav-btn nav-add" data-action="new-manual"><span>＋</span>ثبت</button>
+    <button class="nav-btn" data-nav="reports"><span>📊</span>گزارش</button>
+    <button class="nav-btn" data-nav="settings"><span>⚙️</span>تنظیمات</button>
+  </nav>
+</div>
+
+<!-- مودال ورود اکسل -->
+<div class="modal hidden" id="modal-import">
+  <div class="modal-card">
+    <h3>ورود از اکسل</h3>
+    <p class="muted">فایل اکسل با ستون‌های «نام خرید»، «واحد» و «کد درخواست خرید» را انتخاب کنید. بقیه ستون‌ها (تعداد، فروشگاه، قیمت، توضیحات) هم اگر باشند خوانده می‌شوند. ردیف‌های بدون قیمت به‌عنوان «در انتظار تکمیل» ثبت می‌شوند.</p>
+    <input type="file" id="excel-input" accept=".xlsx,.xls,.csv" class="input">
+    <div id="import-preview" class="import-preview hidden"></div>
+    <label class="switch-row hidden" id="import-dupe-row">
+      <span>رد کردن ردیف‌های تکراری</span>
+      <input type="checkbox" id="import-skip-dupes" checked>
+    </label>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-action="close-modal">بستن</button>
+      <button class="btn primary" type="button" id="import-main-btn" data-action="do-import">بررسی فایل</button>
+    </div>
+  </div>
+</div>
+
+<!-- مودال عکس -->
+<div class="modal hidden" id="modal-photo">
+  <div class="modal-card photo-modal-card">
+    <div class="photo-modal-head">
+      <h3 id="photo-modal-title">فاکتور</h3>
+      <button class="icon-btn" type="button" data-action="close-modal">✕</button>
+    </div>
+    <img id="photo-modal-img" alt="فاکتور خرید">
+    <div class="photo-modal-meta">
+      <label class="field">
+        <span>نوع مدرک</span>
+        <select id="photo-kind-edit" class="input select">
+          <option value="invoice">فاکتور خرید</option>
+          <option value="receipt">فیش خرید</option>
+        </select>
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn danger-btn" type="button" data-action="delete-photo">حذف عکس</button>
+      <button class="btn" type="button" data-action="close-modal">بستن</button>
+    </div>
+  </div>
+</div>
+
+<!-- مودال انتخاب تاریخ شمسی -->
+<div class="modal hidden" id="modal-date">
+  <div class="modal-card date-card">
+    <div class="date-nav">
+      <button class="btn small" type="button" data-action="date-prev">ماه قبل</button>
+      <h3 id="date-title">انتخاب تاریخ</h3>
+      <button class="btn small" type="button" data-action="date-next">ماه بعد</button>
+    </div>
+    <div class="date-weekdays">
+      <span>ش</span><span>ی</span><span>د</span><span>س</span><span>چ</span><span>پ</span><span>ج</span>
+    </div>
+    <div class="date-grid" id="date-grid"></div>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-action="close-modal">بستن</button>
+      <button class="btn primary" type="button" data-action="pick-today">امروز</button>
+    </div>
+  </div>
+</div>
+
+<!-- مودال اطلاعات -->
+<div class="modal hidden" id="modal-about">
+  <div class="modal-card">
+    <h3 id="about-title">راهنما</h3>
+    <div id="about-body" class="about-body"></div>
+    <div class="modal-actions">
+      <button class="btn primary" type="button" data-action="close-modal">فهمیدم</button>
+    </div>
+  </div>
+</div>
+
+<!-- مودال تایید -->
+<div class="modal hidden" id="modal-confirm">
+  <div class="modal-card">
+    <h3 id="confirm-title">تایید</h3>
+    <p id="confirm-body" class="muted"></p>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-action="confirm-no">انصراف</button>
+      <button class="btn danger-solid" type="button" id="confirm-ok" data-action="confirm-yes">تایید</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="json-input" accept=".json,application/json" hidden>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script defer src="js/app.js"></script>
+</body>
+</html>

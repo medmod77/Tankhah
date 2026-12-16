@@ -1,0 +1,23 @@
+{
+  "name": "tankhah-man",
+  "version": "1.0.0",
+  "private": true,
+  "description": "تنخواه من - ثبت آفلاین خرید و تنخواه برای اندروید",
+  "scripts": {
+    "build:web": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=www/js/app.js",
+    "watch:web": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=www/js/app.js --watch",
+    "serve": "node scripts/serve.mjs",
+    "sync:android": "npm run build:web && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/camera": "^9.0.1",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "esbuild": "^0.25.0"
+  }
+}
