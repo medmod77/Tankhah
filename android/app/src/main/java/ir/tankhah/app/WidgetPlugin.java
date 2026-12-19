@@ -22,6 +22,17 @@ public class WidgetPlugin extends Plugin {
       ed.putString("remaining", call.getString("remaining", "—"));
       ed.putString("budget", call.getString("budget", "—"));
       ed.putString("spent", call.getString("spent", "—"));
+      ed.putString("percent", call.getString("percent", "0"));
+      ed.putString("percentText", call.getString("percentText", "—"));
+      ed.putString("over", call.getString("over", "0"));
+      ed.putString("count", call.getString("count", "۰"));
+      ed.putString("pending", call.getString("pending", "۰"));
+      ed.putString("today", call.getString("today", "۰"));
+      ed.putString("periodLabel", call.getString("periodLabel", "دوره: ماه شمسی"));
+      ed.putString("statusText", call.getString("statusText", "—"));
+      ed.putString("lastTitle", call.getString("lastTitle", ""));
+      ed.putString("lastPrice", call.getString("lastPrice", ""));
+      ed.putString("lastMeta", call.getString("lastMeta", ""));
       ed.apply();
       TankhahWidget.updateAll(ctx);
       JSObject res = new JSObject();

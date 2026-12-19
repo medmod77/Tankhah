@@ -5,26 +5,45 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/widget_bg"
-    android:padding="14dp"
+    android:padding="10dp"
     android:layoutDirection="rtl">
 
-    <TextView
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="تنخواه من"
-        android:textColor="#ffffff"
-        android:textSize="12sp"
-        android:gravity="right"
-        android:singleLine="true" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="تنخواه من"
+            android:textColor="#ffffff"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:gravity="right"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/widget_period"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="دوره: ماه شمسی"
+            android:textColor="#ccfbf1"
+            android:textSize="10sp"
+            android:gravity="left"
+            android:singleLine="true" />
+    </LinearLayout>
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="مانده تنخواه"
         android:textColor="#ccfbf1"
-        android:textSize="11sp"
+        android:textSize="10sp"
         android:gravity="right"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:singleLine="true" />
 
     <TextView
@@ -33,7 +52,7 @@
         android:layout_height="wrap_content"
         android:text="—"
         android:textColor="#ffffff"
-        android:textSize="16sp"
+        android:textSize="20sp"
         android:textStyle="bold"
         android:gravity="right"
         android:singleLine="true"
@@ -43,30 +62,254 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_marginTop="8dp"
-        android:gravity="right">
+        android:gravity="center_vertical">
 
         <TextView
-            android:id="@+id/widget_budget"
+            android:id="@+id/widget_status"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="—"
-            android:textColor="#e2e8f0"
+            android:textColor="#ccfbf1"
             android:textSize="10sp"
+            android:gravity="right"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/widget_percent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="—"
+            android:textColor="#ffffff"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:gravity="left"
+            android:singleLine="true" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/widget_progress"
+        style="@android:style/Widget.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="6dp"
+        android:max="100"
+        android:progress="0"
+        android:progressTint="#ffffff"
+        android:progressBackgroundTint="#33ffffff" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="تنخواه دوره"
+                android:textColor="#ccfbf1"
+                android:textSize="9sp"
+                android:gravity="right"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/widget_budget"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="—"
+                android:textColor="#ffffff"
+                android:textSize="11sp"
+                android:gravity="right"
+                android:singleLine="true"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="هزینه دوره"
+                android:textColor="#ccfbf1"
+                android:textSize="9sp"
+                android:gravity="left"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/widget_spent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="—"
+                android:textColor="#ffffff"
+                android:textSize="11sp"
+                android:gravity="left"
+                android:singleLine="true"
+                android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="6dp"
+        android:orientation="horizontal"
+        android:background="#33ffffff" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="خرید دوره"
+                android:textColor="#ccfbf1"
+                android:textSize="9sp"
+                android:gravity="right"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/widget_count"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="۰"
+                android:textColor="#ffffff"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:gravity="right"
+                android:singleLine="true" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="در انتظار"
+                android:textColor="#ccfbf1"
+                android:textSize="9sp"
+                android:gravity="center_horizontal"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/widget_pending"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="۰"
+                android:textColor="#fde68a"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:gravity="center_horizontal"
+                android:singleLine="true" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="خرید امروز"
+                android:textColor="#ccfbf1"
+                android:textSize="9sp"
+                android:gravity="left"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/widget_today"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="۰"
+                android:textColor="#ffffff"
+                android:textSize="11sp"
+                android:gravity="left"
+                android:singleLine="true"
+                android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_last_box"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginTop="6dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="آخرین خرید"
+                android:textColor="#ccfbf1"
+                android:textSize="9sp"
+                android:gravity="right"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/widget_last_price"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="—"
+                android:textColor="#ffffff"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:gravity="left"
+                android:singleLine="true" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_last_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="—"
+            android:textColor="#ffffff"
+            android:textSize="11sp"
             android:gravity="right"
             android:singleLine="true"
             android:ellipsize="end" />
 
         <TextView
-            android:id="@+id/widget_spent"
-            android:layout_width="0dp"
+            android:id="@+id/widget_last_meta"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="—"
-            android:textColor="#e2e8f0"
-            android:textSize="10sp"
-            android:gravity="left"
+            android:text=""
+            android:textColor="#ccfbf1"
+            android:textSize="9sp"
+            android:gravity="right"
             android:singleLine="true"
             android:ellipsize="end" />
     </LinearLayout>

@@ -43,6 +43,7 @@ export function buildReportHtml(data) {
     <td>${esc(p.category || 'بدون دسته')}</td>
     <td>${fmt(p.qty)} ${esc(p.unit || '')}</td>
     <td>${esc(p.store || '—')}</td>
+    <td>${esc(p.taxId || '—')}</td>
     <td>${esc(p.dateLabel || '')}</td>
     <td class="num">${p.totalPrice > 0 ? fmt(p.totalPrice) : '—'}</td>
   </tr>`).join('');
@@ -111,7 +112,7 @@ export function buildReportHtml(data) {
 
   <h2>فهرست خریدها</h2>
   ${data.purchases.length ? `<table>
-    <thead><tr><th>ردیف</th><th>نام خرید</th><th>دسته‌بندی</th><th>تعداد</th><th>فروشگاه</th><th>تاریخ</th><th>قیمت (تومان)</th></tr></thead>
+    <thead><tr><th>ردیف</th><th>نام خرید</th><th>دسته‌بندی</th><th>تعداد</th><th>فروشگاه</th><th>کد ملی/اقتصادی</th><th>تاریخ</th><th>قیمت (تومان)</th></tr></thead>
     <tbody>${rows}</tbody>
   </table>` : '<div class="empty">خریدی در این بازه نیست.</div>'}
   ${data.noPrice > 0 ? `<div class="note">${fmt(data.noPrice)} خرید بدون قیمت (در انتظار تکمیل) در این بازه هست و در جمع هزینه حساب نشده است.</div>` : ''}

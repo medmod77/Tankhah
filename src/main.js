@@ -101,6 +101,10 @@ function newId(prefix = 'p') {
 }
 function nowIso() { return new Date().toISOString(); }
 
+function cleanTaxId(v) {
+  return toEnglishDigits(String(v || '')).replace(/[\s-]/g, '');
+}
+
 function normalizePurchase(raw) {
   const q = Number(raw && raw.qty);
   const up = Number(raw && raw.unitPrice);
@@ -117,6 +121,7 @@ function normalizePurchase(raw) {
     unitPrice: Number.isFinite(up) && up > 0 ? round2(up) : 0,
     totalPrice: Number.isFinite(tp) && tp > 0 ? round2(tp) : 0,
     requestCode: String((raw && raw.requestCode) || '').trim(),
+    taxId: cleanTaxId(raw && raw.taxId),
     note: String((raw && raw.note) || '').trim(),
     date: /^\d{4}-\d{2}-\d{2}$/.test(String((raw && raw.date) || '')) ? raw.date : todayISO(),
     status: raw && raw.status === 'pending' ? 'pending' : 'done',
@@ -236,10 +241,36 @@ function renderLimitAlert() {
 
 function syncWidget() {
   const info = limitInfo();
+  const start = periodStartISO(state.settings.periodStart);
+  const end = todayISO();
+  const inPeriod = state.purchases.filter(p => (!start || p.date >= start) && p.date <= end);
+  const pending = inPeriod.filter(p => p.status === 'pending').length;
+  const todayList = state.purchases.filter(p => p.date === end);
+  const todaySpent = todayList.reduce((s, p) => s + (p.totalPrice > 0 ? p.totalPrice : 0), 0);
+  const last = state.purchases[0] || null;
+  const pct = info.budget > 0 ? Math.round((info.spent / info.budget) * 100) : 0;
+  const periodLabel = state.settings.periodStart === 'monthly'
+    ? 'دوره: ماه میلادی' : state.settings.periodStart === 'all' ? 'دوره: کل خریدها' : 'دوره: ماه شمسی';
+  let statusText = 'در محدوده تنخواه';
+  if (!state.purchases.length) statusText = 'هنوز خریدی ثبت نشده';
+  else if (info.over) statusText = 'بیش از سقف تنخواه';
+  else if (info.budget <= 0) statusText = 'بدون سقف تنخواه';
+  else if (info.near) statusText = 'نزدیک سقف تنخواه';
   updateHomeWidget({
     remaining: info.budget > 0 || state.purchases.length ? fmtNum(Math.round(info.remaining)) : '—',
     budget: info.budget > 0 ? fmtNum(Math.round(info.budget)) : '—',
     spent: fmtNum(Math.round(info.spent)),
+    percent: String(Math.max(0, Math.min(100, pct))),
+    percentText: info.budget > 0 ? fmtNum(Math.max(0, pct)) + '٪' : '—',
+    over: info.over ? '1' : '0',
+    count: fmtNum(inPeriod.length),
+    pending: fmtNum(pending),
+    today: fmtNum(todayList.length) + ' • ' + money(todaySpent),
+    periodLabel,
+    statusText,
+    lastTitle: last ? last.name : '',
+    lastPrice: last ? (last.totalPrice > 0 ? money(last.totalPrice) : 'بدون قیمت') : '',
+    lastMeta: last ? [last.store, formatJalali(last.date, 'short')].filter(Boolean).join(' • ') : '',
   });
 }
 
@@ -276,6 +307,7 @@ function purchaseCard(p) {
   if (p.store) meta.push(esc(p.store));
   if (p.category) meta.push('🏷 ' + esc(p.category));
   if (p.requestCode) meta.push('کد ' + esc(p.requestCode));
+  if (p.taxId) meta.push('کد ملی/اقتصادی ' + esc(p.taxId));
   meta.push(formatJalali(p.date, 'short'));
   const badges = [];
   if (p.status === 'pending') badges.push('<span class="badge pending">در انتظار تکمیل</span>');
@@ -356,7 +388,7 @@ function filteredPurchases() {
       else if ((p.category || '') !== cat) return false;
     }
     if (!q) return true;
-    const hay = normalizeFa([p.name, p.store, p.category, p.requestCode, p.note, p.unit].join(' ')).toLowerCase();
+    const hay = normalizeFa([p.name, p.store, p.category, p.requestCode, p.taxId, p.note, p.unit].join(' ')).toLowerCase();
     return hay.includes(q);
   });
 }
@@ -757,6 +789,7 @@ function openForm(id, opts = {}) {
     setVal('f-unitprice', prefill.unitPrice > 0 ? cleanNum(prefill.unitPrice) : '');
     setVal('f-total', prefill.totalPrice > 0 ? cleanNum(prefill.totalPrice) : '');
     setVal('f-code', prefill.requestCode);
+    setVal('f-taxid', prefill.taxId);
     setVal('f-note', prefill.note);
     setVal('f-date', existing ? (prefill.date || todayISO()) : todayISO());
     $('f-status').checked = prefill.status === 'done';
@@ -778,6 +811,7 @@ function openForm(id, opts = {}) {
     setVal('f-unitprice', '');
     setVal('f-total', '');
     setVal('f-code', '');
+    setVal('f-taxid', '');
     setVal('f-note', '');
     setVal('f-date', todayISO());
     $('f-status').checked = true;
@@ -1150,6 +1184,7 @@ async function applyOcrItems() {
     const store = info.store || ($('f-store') ? $('f-store').value.trim() : '');
     const date = info.date || ($('f-date') ? $('f-date').value : '') || todayISO();
     const category = $('f-category') ? $('f-category').value.trim() : '';
+    const taxId = $('f-taxid') ? cleanTaxId($('f-taxid').value) : '';
     const status = $('f-status') && !$('f-status').checked ? 'pending' : 'done';
     const saved = [];
     for (let i = 0; i < chosen.length; i += 1) {
@@ -1161,6 +1196,7 @@ async function applyOcrItems() {
         unit: it.unit || '',
         store,
         category,
+        taxId,
         unitPrice: it.unitPrice,
         totalPrice: it.totalPrice,
         date,
@@ -1430,6 +1466,7 @@ function applyParsed(parsed, fromVoice) {
   if (parsed.unit) { $('f-unit').value = parsed.unit; changed = true; }
   if (parsed.store) { $('f-store').value = parsed.store; changed = true; }
   if (parsed.requestCode) { $('f-code').value = parsed.requestCode; changed = true; }
+  if (parsed.taxId) { $('f-taxid').value = parsed.taxId; changed = true; }
   if (parsed.note) { $('f-note').value = parsed.note; changed = true; }
   if (parsed.date) { setFormDate(parsed.date); changed = true; }
   if (parsed.unitPrice > 0 || parsed.total > 0) {
@@ -1514,6 +1551,8 @@ async function saveForm(e) {
   e.preventDefault();
   const name = $('f-name').value.trim();
   if (!name) { showToast('نام خرید را وارد کنید.'); $('f-name').focus(); return; }
+  const taxId = cleanTaxId($('f-taxid').value);
+  if ($('f-status').checked && !taxId) { showToast('کد ملی / شماره اقتصادی را وارد کنید.'); $('f-taxid').focus(); return; }
   try {
     await ensureDraftPhotos();
   } catch (err) {
@@ -1538,6 +1577,7 @@ async function saveForm(e) {
     unitPrice,
     totalPrice: total,
     requestCode: $('f-code').value.trim(),
+    taxId,
     note: $('f-note').value.trim(),
     date: $('f-date').value || todayISO(),
     status: $('f-status').checked ? 'done' : 'pending',
@@ -2024,7 +2064,7 @@ function showAbout() {
     <p><b>ثبت صوتی آفلاین (اندروید):</b> دکمه میکروفون را بزنید، جمله را بگویید و دوباره بزنید تا تمام شود. متن روی گوشی و بدون اینترنت به فیلدها تبدیل می‌شود. بار اول ممکن است چند ثانیه آماده‌سازی طول بکشد.</p>
     <div class="ex">دو کیلو سیب از فروشگاه رفاه به قیمت پنجاه هزار تومان درخواست خرید ۱۲۳۴</div>
     <div class="ex">سه بسته شیر از هایپر تست به قیمت هر بسته ۲۵ هزار تومان کد ۱۲۳۴</div>
-    <div class="ex">پنج عدد دفتر از فروشگاه لوازم تحریر ۲۰۰ هزار تومان امروز توضیحات برای دفتر مرکزی</div>
+    <div class="ex">پنج عدد دفتر از فروشگاه لوازم تحریر ۲۰۰ هزار تومان امروز کد ملی ۱۲۳۴۵۶۷۸۹۰ توضیحات برای دفتر مرکزی</div>
     <p><b>نکته:</b> «به قیمت ...» قیمت کل است و «هر کیلو ...» یا «قیمت واحد ...» قیمت واحد را مشخص می‌کند.</p>
     <p>در مرورگر کامپیوتر، ثبت صوتی فعال نیست؛ از کادر «جمله را تایپ کنید» استفاده کنید تا همان تبدیل را ببینید.</p>
     <p><b>خواندن خودکار عکس فاکتور و فیش (اندروید):</b> بعد از گرفتن عکس یا انتخاب از گالری، متن عکس روی گوشی و بدون اینترنت خوانده می‌شود و مبلغ، فروشگاه و تاریخ به‌صورت پیشنهاد نشان داده می‌شوند. این پیشنهادها خودکار ذخیره نمی‌شوند؛ با زدن «اعمال در فرم» در فرم قرار می‌گیرند و شما قبل از ذخیره می‌توانید آن‌ها را بررسی و اصلاح کنید. دقت خواندن به کیفیت و نور عکس بستگی دارد؛ اگر مبلغ در عکس ریال باشد، پیشنهاد به تومان تبدیل می‌شود.</p>
@@ -2033,8 +2073,9 @@ function showAbout() {
     <p><b>هشدار سقف تنخواه:</b> در تنظیمات تعیین کنید وقتی هزینه دوره به چند درصد تنخواه رسید هشدار نمایش داده شود (پیش‌فرض ۸۰٪). اگر عدد را ۰ بگذارید، هشدار خاموش می‌شود.</p>
     <p><b>خروجی PDF گزارش:</b> در صفحه گزارش، با دکمه «خروجی PDF گزارش دوره»، از بازه انتخاب‌شده (امروز، این ماه یا همه) یک فایل PDF با خلاصه، دسته‌ها، فروشگاه‌ها و فهرست خریدها ساخته می‌شود.</p>
     <p><b>برگرداندن حذف:</b> بعد از حذف یک خرید، تا ۸ ثانیه دکمه «برگرداندن» نمایش داده می‌شود و خرید و عکس‌های آن برمی‌گردند.</p>
-    <p><b>ویجت صفحه اصلی و حالت تیره:</b> در صفحه اصلی گوشی می‌توانید ویجت «تنخواه من» را اضافه کنید تا مانده، تنخواه و هزینه دوره را ببینید. حالت نمایش (روشن، تیره یا هماهنگ با گوشی) در تنظیمات انتخاب می‌شود.</p>
-    <p><b>اکسل:</b> فایل ورود باید ستون‌های «نام خرید»، «واحد» و «کد درخواست خرید» داشته باشد. ستون اختیاری «دسته‌بندی» هم خوانده و در خروجی اکسل نوشته می‌شود. ردیف‌های بدون قیمت در انتظار تکمیل ثبت می‌شوند.</p>
+    <p><b>کد ملی / شماره اقتصادی:</b> در فرم ثبت خرید، برای خرید تکمیل‌شده وارد کردن کد ملی یا شماره اقتصادی فروشنده لازم است. در ثبت صوتی و اکسل هم می‌توانید آن را وارد کنید.</p>
+    <p><b>ویجت صفحه اصلی و حالت تیره:</b> در صفحه اصلی گوشی می‌توانید ویجت «تنخواه من» را اضافه کنید تا مانده، وضعیت، درصد مصرف، تنخواه و هزینه دوره، تعداد خریدهای دوره، خریدهای در انتظار، خرید امروز و آخرین خرید را ببینید. حالت نمایش (روشن، تیره یا هماهنگ با گوشی) در تنظیمات انتخاب می‌شود.</p>
+    <p><b>اکسل:</b> فایل ورود باید ستون‌های «نام خرید»، «واحد» و «کد درخواست خرید» داشته باشد. ستون‌های اختیاری «دسته‌بندی» و «کد ملی / شماره اقتصادی» هم خوانده و در خروجی اکسل نوشته می‌شوند. ردیف‌های بدون قیمت در انتظار تکمیل ثبت می‌شوند.</p>
     <p><b>پشتیبان‌گیری:</b> داده‌ها و عکس‌ها فقط روی همین گوشی ذخیره می‌شوند. پیش از حذف برنامه یا تغییر گوشی، از «پشتیبان کامل» استفاده کنید.</p>`;
   openModal('modal-about');
 }

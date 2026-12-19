@@ -3,7 +3,7 @@
     <string name="app_name">تنخواه من</string>
     <string name="title_activity_main">تنخواه من</string>
     <string name="widget_label">تنخواه من</string>
-    <string name="widget_description">مانده تنخواه و هزینه دوره</string>
+    <string name="widget_description">مانده تنخواه، مصرف دوره، تعداد خریدهای دوره، خریدهای در انتظار، خرید امروز و آخرین خرید</string>
     <string name="package_name">ir.tankhah.app</string>
     <string name="custom_url_scheme">ir.tankhah.app</string>
 </resources>

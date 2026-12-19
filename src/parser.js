@@ -40,6 +40,7 @@ const UNIT_ALIASES = {
 const UNITS = new Set(Object.keys(UNIT_ALIASES));
 const STORE_WORDS = ['فروشگاه', 'مغازه', 'سوپرمارکت', 'هایپر', 'بازار', 'فروشنده', 'مول', 'پخش'];
 const CODE_MARKERS = ['درخواست', 'کد', 'شماره', 'سفارش'];
+const TAX_MARKERS = [['کد', 'ملی'], ['شماره', 'ملی'], ['کد', 'اقتصادی'], ['شماره', 'اقتصادی']];
 const NOTE_MARKERS = ['توضیحات', 'توضیح', 'یادداشت'];
 const DATE_HINTS = { 'امروز': 0, 'دیروز': -1, 'پریروز': -2 };
 
@@ -129,7 +130,7 @@ export function parsePurchase(text) {
   const allTokens = norm.split(' ').filter(Boolean);
   const result = {
     name: '', qty: 1, unit: '', store: '', unitPrice: 0, total: 0,
-    requestCode: '', note: '', date: '', raw: norm, unitPriceExplicit: false, totalExplicit: false,
+    requestCode: '', taxId: '', note: '', date: '', raw: norm, unitPriceExplicit: false, totalExplicit: false,
   };
   if (!allTokens.length) return result;
 
@@ -150,6 +151,25 @@ export function parsePurchase(text) {
     while (tokens.length && ['با', 'و', 'به'].includes(tokens[tokens.length - 1])) tokens.pop();
   }
   tokens = tokens.filter(t => !(t in DATE_HINTS));
+  tokens = tokens.flatMap(t => t.split(/[:：]/)).filter(Boolean);
+  if (!tokens.length) return result;
+
+  // ۰.۶) کد ملی / شماره اقتصادی
+  for (let i = 0; i < tokens.length && !result.taxId; i += 1) {
+    for (const [a, b] of TAX_MARKERS) {
+      if (tokens[i] !== a || tokens[i + 1] !== b) continue;
+      let j = i + 2;
+      while (tokens[j] === ':' || tokens[j] === '-' || tokens[j] === 'و') j += 1;
+      const parts = [];
+      while (tokens[j] && /^\d+$/.test(tokens[j])) { parts.push(tokens[j]); j += 1; }
+      const val = parts.join('');
+      if (val && val.length >= 6) {
+        result.taxId = val;
+        tokens = [...tokens.slice(0, i), ...tokens.slice(j)];
+      }
+      break;
+    }
+  }
   if (!tokens.length) return result;
 
   const spans = findNumberSpans(tokens);
