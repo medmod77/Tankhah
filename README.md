@@ -28,9 +28,9 @@
 
 فایل نصبی نسخه ۱.۲ در بخش Releases همین مخزن قرار دارد:
 
-`https://github.com/medmod77/Tankhah/releases/download/v1.1/tankhah-debug.apk`
+`https://github.com/medmod77/Tankhah/releases/download/v1.2/tankhah-release.apk`
 
-پس از دانلود، فایل `tankhah-debug.apk` را روی گوشی اندروید نصب کنید. برای نصب باید گزینه «نصب از منابع نامعتبر» را برای مرورگر یا فایل‌منیجر فعال کنید.
+پس از دانلود، فایل `tankhah-release.apk` را روی گوشی اندروید نصب کنید. برای نصب باید گزینه «نصب از منابع نامعتبر» را برای مرورگر یا فایل‌منیجر فعال کنید.
 
 ## ساخت از روی سورس
 
@@ -47,10 +47,11 @@ npm run sync:android     # همگام‌سازی با پروژه اندروید
 
 ```bash
 cd android
-./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
-خروجی در `android/app/build/outputs/apk/debug/app-debug.apk` ساخته می‌شود.
+خروجی در `android/app/build/outputs/apk/release/app-release.apk` ساخته می‌شود.
+این نسخه با کلید امضای اصلی (`android/tankhah-release.jks`) امضا می‌شود. رمز آن در `android/key.properties` است. این دو فایل را برای انتشار نسخه‌های بعدی نگه دارید.
 
 ## ساختار پروژه
 

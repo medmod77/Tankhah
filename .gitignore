@@ -22,3 +22,4 @@ captures/
 *.hprof
 *.jks
 *.keystore
+key.properties
