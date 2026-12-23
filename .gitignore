@@ -23,3 +23,7 @@ captures/
 *.jks
 *.keystore
 key.properties
+
+# ابزار و خروجی امضای کافه‌بازار (BundleSigner)
+*.bin
+bundlesigner-*.jar
