@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..', 'www');
 const port = Number(process.env.TANKHAH_PORT || 5173);
-const host = '127.0.0.1';
+const host = process.env.TANKHAH_HOST || '127.0.0.1';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',

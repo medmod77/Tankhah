@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ReceiptOcrPlugin.class);
         registerPlugin(WidgetPlugin.class);
         registerPlugin(ReportPdfPlugin.class);
+        registerPlugin(BillingPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

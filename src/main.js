@@ -21,6 +21,10 @@ import {
 import { normalizeCategories } from './categories.js';
 import { updateHomeWidget } from './widget.js';
 import { buildReportHtml, printReportPdf } from './pdf.js';
+import {
+  TRIAL_DAYS, SUBSCRIPTION_PRODUCTS, LIFETIME_PRODUCT, isNativeBilling,
+  fetchBillingStatus, purchaseSubscription, purchaseLifetime,
+} from './billing.js';
 
 const $ = id => document.getElementById(id);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -62,6 +66,11 @@ const state = {
   dateTouched: false,
   confirmCallback: null,
   toastTimer: null,
+  trialStartAt: '',
+  sub: { active: false, productId: '', orderId: '', checkedAt: '' },
+  lifetime: { active: false, productId: '', orderId: '', checkedAt: '' },
+  prices: {},
+  billingBusy: false,
 };
 
 const faNum = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 });
@@ -358,6 +367,7 @@ function renderDashboard() {
     : '<div class="empty-state">هنوز خریدی ثبت نشده است. با دکمه‌های بالا شروع کنید.</div>';
 
   renderBackupAlert();
+  renderSubscriptionUI();
   renderHeader();
 }
 
@@ -655,6 +665,7 @@ function fillSettingsForm() {
   renderCategoryRows(state.settings.categories);
   const bs = $('backup-status');
   if (bs) bs.textContent = backupStatusText();
+  renderSubscriptionUI();
 }
 
 async function saveSettings() {
@@ -764,6 +775,11 @@ function openForm(id, opts = {}) {
   const existing = id ? state.purchases.find(p => p.id === id) : null;
   const duplicate = !existing && opts.duplicate && typeof opts.duplicate === 'object' ? opts.duplicate : null;
   if (id && !existing) { showToast('خرید پیدا نشد.'); return; }
+  if (!existing && !canAddPurchase()) {
+    state.returnView = state.view || 'dashboard';
+    openSubscriptionModal('locked');
+    return;
+  }
   if (state.view !== 'form') state.returnView = state.view || 'dashboard';
   state.currentId = existing ? existing.id : null;
   state.formDirty = false;
@@ -1549,6 +1565,10 @@ function pickToday() {
 // ---------- save / delete purchase ----------
 async function saveForm(e) {
   e.preventDefault();
+  if (!state.currentId && !canAddPurchase()) {
+    openSubscriptionModal('locked');
+    return;
+  }
   const name = $('f-name').value.trim();
   if (!name) { showToast('نام خرید را وارد کنید.'); $('f-name').focus(); return; }
   const taxId = cleanTaxId($('f-taxid').value);
@@ -1686,6 +1706,7 @@ function confirmDeleteCurrent() {
 
 // ---------- Excel import / export ----------
 function showImportModal() {
+  if (!canAddPurchase()) { openSubscriptionModal('locked'); return; }
   state.pendingImport = null;
   $('excel-input').value = '';
   $('excel-input').disabled = false;
@@ -1997,9 +2018,21 @@ async function applyBackupRestore(data) {
     for (const ph of restoredPhotos) counts.set(ph.purchaseId, (counts.get(ph.purchaseId) || 0) + 1);
     for (const p of restoredPurchases) p.photoCount = counts.get(p.id) || 0;
 
+    const keepTrialStartAt = state.trialStartAt;
+    const keepSub = { ...state.sub };
+    const keepLifetime = { ...state.lifetime };
     await DB.clear('purchases');
     await DB.clear('photos');
     await DB.clear('settings');
+    if (keepTrialStartAt) await DB.setSetting('trialStartAt', keepTrialStartAt);
+    await DB.setSetting('subActive', !!keepSub.active);
+    await DB.setSetting('subProductId', keepSub.productId || '');
+    await DB.setSetting('subOrderId', keepSub.orderId || '');
+    await DB.setSetting('subCheckedAt', keepSub.checkedAt || '');
+    await DB.setSetting('lifetimeActive', !!keepLifetime.active);
+    await DB.setSetting('lifetimeProductId', keepLifetime.productId || '');
+    await DB.setSetting('lifetimeOrderId', keepLifetime.orderId || '');
+    await DB.setSetting('lifetimeCheckedAt', keepLifetime.checkedAt || '');
     for (const p of restoredPurchases) await DB.put('purchases', p);
     for (const ph of restoredPhotos) await DB.put('photos', ph);
     const budget = Math.max(0, Math.round(Number(data.settings && data.settings.budget) || 0));
@@ -2038,9 +2071,21 @@ function confirmClearAll() {
   }
   openConfirm('حذف همه داده‌ها', 'همه خریدها، عکس‌ها و تنظیمات تنخواه حذف می‌شوند. این کار برگشت‌پذیر نیست.', 'حذف همه', async () => {
     try {
+      const keepTrialStartAt = state.trialStartAt;
+      const keepSub = { ...state.sub };
+      const keepLifetime = { ...state.lifetime };
       await DB.clear('purchases');
       await DB.clear('photos');
       await DB.clear('settings');
+      if (keepTrialStartAt) await DB.setSetting('trialStartAt', keepTrialStartAt);
+      await DB.setSetting('subActive', !!keepSub.active);
+      await DB.setSetting('subProductId', keepSub.productId || '');
+      await DB.setSetting('subOrderId', keepSub.orderId || '');
+      await DB.setSetting('subCheckedAt', keepSub.checkedAt || '');
+      await DB.setSetting('lifetimeActive', !!keepLifetime.active);
+      await DB.setSetting('lifetimeProductId', keepLifetime.productId || '');
+      await DB.setSetting('lifetimeOrderId', keepLifetime.orderId || '');
+      await DB.setSetting('lifetimeCheckedAt', keepLifetime.checkedAt || '');
       state.purchases = [];
       state.settings = {
         budget: 0, periodStart: 'month', lastBackupAt: '',
@@ -2078,6 +2123,287 @@ function showAbout() {
     <p><b>اکسل:</b> فایل ورود باید ستون‌های «نام خرید»، «واحد» و «کد درخواست خرید» داشته باشد. ستون‌های اختیاری «دسته‌بندی» و «کد ملی / شماره اقتصادی» هم خوانده و در خروجی اکسل نوشته می‌شوند. ردیف‌های بدون قیمت در انتظار تکمیل ثبت می‌شوند.</p>
     <p><b>پشتیبان‌گیری:</b> داده‌ها و عکس‌ها فقط روی همین گوشی ذخیره می‌شوند. پیش از حذف برنامه یا تغییر گوشی، از «پشتیبان کامل» استفاده کنید.</p>`;
   openModal('modal-about');
+}
+
+// ---------- trial / subscription ----------
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function trialInfo() {
+  const start = Date.parse(state.trialStartAt || '');
+  const validStart = Number.isFinite(start) ? Math.min(start, Date.now()) : Date.now();
+  const end = validStart + TRIAL_DAYS * DAY_MS;
+  const msLeft = end - Date.now();
+  const daysLeft = msLeft > 0 ? Math.ceil(msLeft / DAY_MS) : 0;
+  return { active: daysLeft > 0, daysLeft, endAt: new Date(end).toISOString() };
+}
+
+function isLifetimeActive() {
+  return !!(state.lifetime && state.lifetime.active);
+}
+
+function isPaid() {
+  return isLifetimeActive() || !!state.sub.active;
+}
+
+function canAddPurchase() {
+  return isPaid() || trialInfo().active;
+}
+
+function subStatusText() {
+  if (isLifetimeActive()) {
+    return 'خرید کامل برنامه فعال است — همه امکانات در دسترس است.';
+  }
+  if (state.sub.active) {
+    const plan = Object.values(SUBSCRIPTION_PRODUCTS).find(p => p.id === state.sub.productId);
+    return 'اشتراک فعال است' + (plan ? ' — پلن ' + plan.label : '');
+  }
+  const t = trialInfo();
+  if (t.active) return `دوره آزمایشی: ${fmtNum(t.daysLeft)} روز از ${fmtNum(TRIAL_DAYS)} روز باقی مانده است.`;
+  return 'دوره آزمایشی تمام شده است. برای ثبت خرید جدید اشتراک یا خرید کامل تهیه کنید.';
+}
+
+function renderTrialAlert() {
+  const el = $('trial-alert');
+  if (!el) return;
+  if (isPaid()) {
+    el.classList.add('hidden');
+    el.innerHTML = '';
+    return;
+  }
+  const t = trialInfo();
+  const text = t.active
+    ? `${fmtNum(t.daysLeft)} روز از دوره آزمایشی ${fmtNum(TRIAL_DAYS)} روزه باقی مانده است.`
+    : 'دوره آزمایشی تمام شده است. برای ثبت خرید جدید اشتراک یا خرید کامل تهیه کنید.';
+  el.innerHTML = `<span>${esc(text)}</span><button type="button" class="btn small primary backup-btn" data-action="show-subscription">اشتراک</button>`;
+  el.classList.remove('hidden');
+}
+
+function priceTextFor(plan) {
+  const fromBazaar = state.prices && state.prices[plan.id];
+  return String(fromBazaar || plan.price || '').trim();
+}
+
+function renderPlanButtons() {
+  const monthly = $('buy-monthly');
+  if (monthly) {
+    const price = priceTextFor(SUBSCRIPTION_PRODUCTS.monthly);
+    monthly.textContent = 'خرید اشتراک ماهانه' + (price ? ' — ' + price : '');
+  }
+  const yearly = $('buy-yearly');
+  if (yearly) {
+    const price = priceTextFor(SUBSCRIPTION_PRODUCTS.yearly);
+    yearly.textContent = 'خرید اشتراک سالانه' + (price ? ' — ' + price : '');
+  }
+  const lifetime = $('buy-lifetime');
+  if (lifetime) {
+    const price = priceTextFor(LIFETIME_PRODUCT);
+    lifetime.textContent = price ? `${LIFETIME_PRODUCT.label} — ${price}` : LIFETIME_PRODUCT.label;
+  }
+}
+
+function renderSubscriptionUI() {
+  const el = $('sub-status');
+  if (el) el.textContent = subStatusText();
+  renderPlanButtons();
+  const plans = $('sub-plans');
+  if (plans) plans.classList.toggle('hidden', isPaid());
+  renderTrialAlert();
+}
+
+// وقتی برنامه باز است هم پایان دوره آزمایشی و تغییر وضعیت اشتراک به‌روز شود
+function startSubscriptionWatch() {
+  setInterval(() => {
+    if (!document.hidden) renderSubscriptionUI();
+  }, 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    renderSubscriptionUI();
+    if (isNativeBilling()) refreshBillingStatus({ silent: true }).catch(() => {});
+  });
+}
+
+function setSubModalStatus(msg) {
+  const el = $('sub-modal-status');
+  if (el) el.textContent = msg || '';
+}
+
+function billingErrorText(err) {
+  const raw = String((err && (err.code || err.message)) || err || '');
+  const code = raw.toLowerCase();
+  if (code.includes('not_configured')) return 'فروشگاه هنوز تنظیم نشده است. لطفاً بعداً دوباره امتحان کنید.';
+  if (code.includes('canceled')) return 'خرید لغو شد.';
+  if (code.includes('not_native')) return 'خرید فقط در نسخه اندروید ممکن است.';
+  if (code.includes('busy')) return 'یک خرید در حال انجام است. کمی صبر کنید.';
+  if (code.includes('bazaar') || code.includes('connection') || code.includes('poolakey')) {
+    return 'اتصال به کافه‌بازار برقرار نشد. مطمئن شوید کافه‌بازار روی گوشی نصب است و برنامه از کافه‌بازار نصب شده است.';
+  }
+  return 'خرید انجام نشد. لطفاً دوباره امتحان کنید.';
+}
+
+function openSubscriptionModal(reason) {
+  const t = trialInfo();
+  const textEl = $('sub-modal-text');
+  if (textEl) {
+    if (isLifetimeActive()) {
+      textEl.textContent = 'خرید کامل برنامه فعال است و همه امکانات برنامه برای همیشه در دسترس است.';
+    } else if (state.sub.active) {
+      textEl.textContent = 'اشتراک شما فعال است و همه امکانات برنامه در دسترس است.';
+    } else if (t.active) {
+      textEl.textContent = `${fmtNum(t.daysLeft)} روز از دوره آزمایشی ${fmtNum(TRIAL_DAYS)} روزه باقی مانده است. می‌توانید از همین حالا اشتراک تهیه کنید یا برنامه را کامل بخرید.`;
+    } else if (reason === 'locked') {
+      textEl.textContent = `دوره آزمایشی ${fmtNum(TRIAL_DAYS)} روزه تمام شده است. برای ثبت خرید جدید اشتراک تهیه کنید یا برنامه را کامل بخرید. دیدن خریدها، گزارش و پشتیبان‌گیری همچنان آزاد است.`;
+    } else {
+      textEl.textContent = `دوره آزمایشی ${fmtNum(TRIAL_DAYS)} روزه تمام شده است. برای ثبت خرید جدید اشتراک تهیه کنید یا برنامه را کامل بخرید.`;
+    }
+  }
+  setSubModalStatus(isPaid() ? subStatusText() : '');
+  openModal('modal-subscription');
+}
+
+async function saveSubState() {
+  try {
+    await DB.setSetting('subActive', !!state.sub.active);
+    await DB.setSetting('subProductId', state.sub.productId || '');
+    await DB.setSetting('subOrderId', state.sub.orderId || '');
+    await DB.setSetting('subCheckedAt', state.sub.checkedAt || '');
+    await DB.setSetting('lifetimeActive', !!state.lifetime.active);
+    await DB.setSetting('lifetimeProductId', state.lifetime.productId || '');
+    await DB.setSetting('lifetimeOrderId', state.lifetime.orderId || '');
+    await DB.setSetting('lifetimeCheckedAt', state.lifetime.checkedAt || '');
+  } catch (err) {
+    console.warn('save subscription failed', err);
+  }
+}
+
+async function initTrialAndSub() {
+  try {
+    let trialStartAt = await DB.getSetting('trialStartAt', '');
+    if (!trialStartAt || !Number.isFinite(Date.parse(trialStartAt))) {
+      trialStartAt = nowIso();
+      await DB.setSetting('trialStartAt', trialStartAt);
+    }
+    state.trialStartAt = trialStartAt;
+    state.sub = {
+      active: !!(await DB.getSetting('subActive', false)),
+      productId: await DB.getSetting('subProductId', ''),
+      orderId: await DB.getSetting('subOrderId', ''),
+      checkedAt: await DB.getSetting('subCheckedAt', ''),
+    };
+    state.lifetime = {
+      active: !!(await DB.getSetting('lifetimeActive', false)),
+      productId: await DB.getSetting('lifetimeProductId', ''),
+      orderId: await DB.getSetting('lifetimeOrderId', ''),
+      checkedAt: await DB.getSetting('lifetimeCheckedAt', ''),
+    };
+  } catch (err) {
+    console.warn('init trial failed', err);
+  }
+  if (isNativeBilling()) {
+    refreshBillingStatus({ silent: true }).catch(() => {});
+  }
+}
+
+async function refreshBillingStatus({ silent } = {}) {
+  const res = await fetchBillingStatus();
+  if (res && res.verified) {
+    const at = nowIso();
+    const lifetime = !!res.lifetime;
+    state.lifetime = {
+      active: lifetime,
+      productId: lifetime ? (res.productId || '') : '',
+      orderId: lifetime ? (res.orderId || '') : '',
+      checkedAt: at,
+    };
+    state.sub = {
+      active: !!res.active && !lifetime,
+      productId: lifetime ? '' : (res.productId || ''),
+      orderId: lifetime ? '' : (res.orderId || ''),
+      checkedAt: at,
+    };
+    if (res.prices && typeof res.prices === 'object') state.prices = res.prices;
+    await saveSubState();
+    renderSubscriptionUI();
+    if (state.view === 'settings') fillSettingsForm();
+    if (!silent) setSubModalStatus(res.active ? subStatusText() : 'اشتراک یا خرید فعالی پیدا نشد.');
+    return res;
+  }
+  if (!silent && res && res.error) {
+    const msg = billingErrorText(res.error);
+    setSubModalStatus(msg);
+    showToast(msg);
+  }
+  return res;
+}
+
+async function buySubscription(planKey) {
+  const plan = SUBSCRIPTION_PRODUCTS[planKey];
+  if (!plan) return;
+  if (!isNativeBilling()) {
+    setSubModalStatus('خرید فقط در نسخه اندروید ممکن است.');
+    return;
+  }
+  if (state.billingBusy) return;
+  state.billingBusy = true;
+  setSubModalStatus('در حال اتصال به کافه‌بازار...');
+  try {
+    const res = await purchaseSubscription(plan.id);
+    if (res && res.ok) {
+      state.sub = {
+        active: true,
+        productId: res.productId || plan.id,
+        orderId: res.orderId || '',
+        checkedAt: nowIso(),
+      };
+      await saveSubState();
+      setSubModalStatus('اشتراک با موفقیت فعال شد. از خرید شما سپاسگزاریم.');
+      renderSubscriptionUI();
+      showToast('اشتراک فعال شد.');
+      closeModalEl($('modal-subscription'));
+      if (state.view === 'settings') fillSettingsForm();
+      if (state.view === 'dashboard') renderDashboard();
+    } else {
+      setSubModalStatus('خرید کامل نشد.');
+    }
+  } catch (err) {
+    setSubModalStatus(billingErrorText(err));
+  } finally {
+    state.billingBusy = false;
+  }
+}
+
+async function buyLifetime() {
+  if (!isNativeBilling()) {
+    setSubModalStatus('خرید فقط در نسخه اندروید ممکن است.');
+    return;
+  }
+  if (state.billingBusy) return;
+  state.billingBusy = true;
+  setSubModalStatus('در حال اتصال به کافه‌بازار...');
+  try {
+    const res = await purchaseLifetime(LIFETIME_PRODUCT.id);
+    if (res && res.ok) {
+      state.lifetime = {
+        active: true,
+        productId: res.productId || LIFETIME_PRODUCT.id,
+        orderId: res.orderId || '',
+        checkedAt: nowIso(),
+      };
+      state.sub = { active: false, productId: '', orderId: '', checkedAt: nowIso() };
+      await saveSubState();
+      setSubModalStatus('خرید کامل با موفقیت انجام شد. از خرید شما سپاسگزاریم.');
+      renderSubscriptionUI();
+      showToast('خرید کامل برنامه فعال شد.');
+      closeModalEl($('modal-subscription'));
+      if (state.view === 'settings') fillSettingsForm();
+      if (state.view === 'dashboard') renderDashboard();
+    } else {
+      setSubModalStatus('خرید کامل نشد.');
+    }
+  } catch (err) {
+    setSubModalStatus(billingErrorText(err));
+  } finally {
+    state.billingBusy = false;
+  }
 }
 
 // ---------- events ----------
@@ -2131,6 +2457,10 @@ async function onDocumentClick(e) {
       case 'export-json': await exportJsonFlow(); break;
       case 'import-json': $('json-input').click(); break;
       case 'show-about': showAbout(); break;
+      case 'show-subscription': openSubscriptionModal('info'); break;
+      case 'buy-sub': await buySubscription(el.dataset.product); break;
+      case 'buy-lifetime': await buyLifetime(); break;
+      case 'refresh-sub': await refreshBillingStatus({ silent: false }); break;
       case 'clear-all': confirmClearAll(); break;
       case 'close-modal': closeModalEl(el.closest('.modal')); break;
       case 'do-import': await doImportClick(); break;
@@ -2232,10 +2562,12 @@ async function init() {
     console.error('init db failed', err);
     showToast('خطا در باز کردن دیتابیس محلی.');
   }
+  await initTrialAndSub();
   applyTheme(state.settings.theme || 'system');
   setSpeechHandlers(speechHandlers);
   bindEvents();
   switchView('dashboard');
+  startSubscriptionWatch();
   if (navigator.storage && typeof navigator.storage.persist === 'function') {
     navigator.storage.persist().catch(() => {});
   }

@@ -48,6 +48,8 @@
         </receiver>
     </application>
 
-    <!-- فقط دسترسی میکروفون برای ثبت صوتی آفلاین. این برنامه به اینترنت نیاز ندارد. -->
+    <!-- میکروفون برای ثبت صوتی آفلاین -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- اینترنت فقط برای بررسی و خرید اشتراک از کافه‌بازار -->
+    <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

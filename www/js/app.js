@@ -3575,6 +3575,58 @@
     return { printed: true };
   }
 
+  // src/billing.js
+  init_dist();
+  var NativeBilling = registerPlugin("TankhahBilling");
+  var TRIAL_DAYS = 30;
+  var SUBSCRIPTION_PRODUCTS = {
+    monthly: { id: "tankhah_monthly", label: "\u0645\u0627\u0647\u0627\u0646\u0647", price: "\u06F4\u06F9\u066C\u06F0\u06F0\u06F0 \u062A\u0648\u0645\u0627\u0646", days: 30 },
+    yearly: { id: "tankhah_yearly", label: "\u0633\u0627\u0644\u0627\u0646\u0647", price: "\u06F3\u06F9\u06F9\u066C\u06F0\u06F0\u06F0 \u062A\u0648\u0645\u0627\u0646", days: 365 }
+  };
+  var LIFETIME_PRODUCT = {
+    id: "tankhah_lifetime",
+    label: "\u062E\u0631\u06CC\u062F \u06A9\u0627\u0645\u0644 \u0628\u0631\u0646\u0627\u0645\u0647",
+    price: ""
+  };
+  var PRODUCT_IDS = [
+    SUBSCRIPTION_PRODUCTS.monthly.id,
+    SUBSCRIPTION_PRODUCTS.yearly.id,
+    LIFETIME_PRODUCT.id
+  ];
+  function isNativeBilling() {
+    return Capacitor.isNativePlatform();
+  }
+  async function fetchBillingStatus() {
+    if (!isNativeBilling()) return { active: false, lifetime: false, native: false, error: "not_native" };
+    try {
+      const res = await NativeBilling.status();
+      return { ...res, native: true };
+    } catch (err) {
+      return {
+        active: false,
+        lifetime: false,
+        native: true,
+        error: String(err && (err.code || err.message) || "unknown")
+      };
+    }
+  }
+  async function purchaseSubscription(productId) {
+    if (!isNativeBilling()) {
+      const e = new Error("not_native");
+      e.code = "not_native";
+      throw e;
+    }
+    return NativeBilling.subscribe({ productId });
+  }
+  async function purchaseLifetime(productId) {
+    if (!isNativeBilling()) {
+      const e = new Error("not_native");
+      e.code = "not_native";
+      throw e;
+    }
+    return NativeBilling.purchase({ productId });
+  }
+
   // src/main.js
   var $ = (id) => document.getElementById(id);
   var $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -3618,7 +3670,12 @@
     ocrRequestId: 0,
     dateTouched: false,
     confirmCallback: null,
-    toastTimer: null
+    toastTimer: null,
+    trialStartAt: "",
+    sub: { active: false, productId: "", orderId: "", checkedAt: "" },
+    lifetime: { active: false, productId: "", orderId: "", checkedAt: "" },
+    prices: {},
+    billingBusy: false
   };
   var faNum2 = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 });
   function fmtNum(n) {
@@ -3898,6 +3955,7 @@
     const recent = state.purchases.slice(0, 5);
     $("dash-recent-list").innerHTML = recent.length ? recent.map(purchaseCard).join("") : '<div class="empty-state">\u0647\u0646\u0648\u0632 \u062E\u0631\u06CC\u062F\u06CC \u062B\u0628\u062A \u0646\u0634\u062F\u0647 \u0627\u0633\u062A. \u0628\u0627 \u062F\u06A9\u0645\u0647\u200C\u0647\u0627\u06CC \u0628\u0627\u0644\u0627 \u0634\u0631\u0648\u0639 \u06A9\u0646\u06CC\u062F.</div>';
     renderBackupAlert();
+    renderSubscriptionUI();
     renderHeader();
   }
   function populateCategoryFilter() {
@@ -4186,6 +4244,7 @@
     renderCategoryRows(state.settings.categories);
     const bs = $("backup-status");
     if (bs) bs.textContent = backupStatusText();
+    renderSubscriptionUI();
   }
   async function saveSettings() {
     const raw = $("set-budget").value.trim();
@@ -4296,6 +4355,11 @@
     const duplicate = !existing && opts.duplicate && typeof opts.duplicate === "object" ? opts.duplicate : null;
     if (id && !existing) {
       showToast("\u062E\u0631\u06CC\u062F \u067E\u06CC\u062F\u0627 \u0646\u0634\u062F.");
+      return;
+    }
+    if (!existing && !canAddPurchase()) {
+      state.returnView = state.view || "dashboard";
+      openSubscriptionModal("locked");
       return;
     }
     if (state.view !== "form") state.returnView = state.view || "dashboard";
@@ -5101,6 +5165,10 @@
   }
   async function saveForm(e) {
     e.preventDefault();
+    if (!state.currentId && !canAddPurchase()) {
+      openSubscriptionModal("locked");
+      return;
+    }
     const name = $("f-name").value.trim();
     if (!name) {
       showToast("\u0646\u0627\u0645 \u062E\u0631\u06CC\u062F \u0631\u0627 \u0648\u0627\u0631\u062F \u06A9\u0646\u06CC\u062F.");
@@ -5241,6 +5309,10 @@
     });
   }
   function showImportModal() {
+    if (!canAddPurchase()) {
+      openSubscriptionModal("locked");
+      return;
+    }
     state.pendingImport = null;
     $("excel-input").value = "";
     $("excel-input").disabled = false;
@@ -5562,9 +5634,21 @@
       const counts = /* @__PURE__ */ new Map();
       for (const ph of restoredPhotos) counts.set(ph.purchaseId, (counts.get(ph.purchaseId) || 0) + 1);
       for (const p of restoredPurchases) p.photoCount = counts.get(p.id) || 0;
+      const keepTrialStartAt = state.trialStartAt;
+      const keepSub = { ...state.sub };
+      const keepLifetime = { ...state.lifetime };
       await db_default.clear("purchases");
       await db_default.clear("photos");
       await db_default.clear("settings");
+      if (keepTrialStartAt) await db_default.setSetting("trialStartAt", keepTrialStartAt);
+      await db_default.setSetting("subActive", !!keepSub.active);
+      await db_default.setSetting("subProductId", keepSub.productId || "");
+      await db_default.setSetting("subOrderId", keepSub.orderId || "");
+      await db_default.setSetting("subCheckedAt", keepSub.checkedAt || "");
+      await db_default.setSetting("lifetimeActive", !!keepLifetime.active);
+      await db_default.setSetting("lifetimeProductId", keepLifetime.productId || "");
+      await db_default.setSetting("lifetimeOrderId", keepLifetime.orderId || "");
+      await db_default.setSetting("lifetimeCheckedAt", keepLifetime.checkedAt || "");
       for (const p of restoredPurchases) await db_default.put("purchases", p);
       for (const ph of restoredPhotos) await db_default.put("photos", ph);
       const budget = Math.max(0, Math.round(Number(data.settings && data.settings.budget) || 0));
@@ -5602,9 +5686,21 @@
     }
     openConfirm("\u062D\u0630\u0641 \u0647\u0645\u0647 \u062F\u0627\u062F\u0647\u200C\u0647\u0627", "\u0647\u0645\u0647 \u062E\u0631\u06CC\u062F\u0647\u0627\u060C \u0639\u06A9\u0633\u200C\u0647\u0627 \u0648 \u062A\u0646\u0638\u06CC\u0645\u0627\u062A \u062A\u0646\u062E\u0648\u0627\u0647 \u062D\u0630\u0641 \u0645\u06CC\u200C\u0634\u0648\u0646\u062F. \u0627\u06CC\u0646 \u06A9\u0627\u0631 \u0628\u0631\u06AF\u0634\u062A\u200C\u067E\u0630\u06CC\u0631 \u0646\u06CC\u0633\u062A.", "\u062D\u0630\u0641 \u0647\u0645\u0647", async () => {
       try {
+        const keepTrialStartAt = state.trialStartAt;
+        const keepSub = { ...state.sub };
+        const keepLifetime = { ...state.lifetime };
         await db_default.clear("purchases");
         await db_default.clear("photos");
         await db_default.clear("settings");
+        if (keepTrialStartAt) await db_default.setSetting("trialStartAt", keepTrialStartAt);
+        await db_default.setSetting("subActive", !!keepSub.active);
+        await db_default.setSetting("subProductId", keepSub.productId || "");
+        await db_default.setSetting("subOrderId", keepSub.orderId || "");
+        await db_default.setSetting("subCheckedAt", keepSub.checkedAt || "");
+        await db_default.setSetting("lifetimeActive", !!keepLifetime.active);
+        await db_default.setSetting("lifetimeProductId", keepLifetime.productId || "");
+        await db_default.setSetting("lifetimeOrderId", keepLifetime.orderId || "");
+        await db_default.setSetting("lifetimeCheckedAt", keepLifetime.checkedAt || "");
         state.purchases = [];
         state.settings = {
           budget: 0,
@@ -5645,6 +5741,266 @@
     <p><b>\u0627\u06A9\u0633\u0644:</b> \u0641\u0627\u06CC\u0644 \u0648\u0631\u0648\u062F \u0628\u0627\u06CC\u062F \u0633\u062A\u0648\u0646\u200C\u0647\u0627\u06CC \xAB\u0646\u0627\u0645 \u062E\u0631\u06CC\u062F\xBB\u060C \xAB\u0648\u0627\u062D\u062F\xBB \u0648 \xAB\u06A9\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u062E\u0631\u06CC\u062F\xBB \u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u062F. \u0633\u062A\u0648\u0646\u200C\u0647\u0627\u06CC \u0627\u062E\u062A\u06CC\u0627\u0631\u06CC \xAB\u062F\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC\xBB \u0648 \xAB\u06A9\u062F \u0645\u0644\u06CC / \u0634\u0645\u0627\u0631\u0647 \u0627\u0642\u062A\u0635\u0627\u062F\u06CC\xBB \u0647\u0645 \u062E\u0648\u0627\u0646\u062F\u0647 \u0648 \u062F\u0631 \u062E\u0631\u0648\u062C\u06CC \u0627\u06A9\u0633\u0644 \u0646\u0648\u0634\u062A\u0647 \u0645\u06CC\u200C\u0634\u0648\u0646\u062F. \u0631\u062F\u06CC\u0641\u200C\u0647\u0627\u06CC \u0628\u062F\u0648\u0646 \u0642\u06CC\u0645\u062A \u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u062A\u06A9\u0645\u06CC\u0644 \u062B\u0628\u062A \u0645\u06CC\u200C\u0634\u0648\u0646\u062F.</p>
     <p><b>\u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u200C\u06AF\u06CC\u0631\u06CC:</b> \u062F\u0627\u062F\u0647\u200C\u0647\u0627 \u0648 \u0639\u06A9\u0633\u200C\u0647\u0627 \u0641\u0642\u0637 \u0631\u0648\u06CC \u0647\u0645\u06CC\u0646 \u06AF\u0648\u0634\u06CC \u0630\u062E\u06CC\u0631\u0647 \u0645\u06CC\u200C\u0634\u0648\u0646\u062F. \u067E\u06CC\u0634 \u0627\u0632 \u062D\u0630\u0641 \u0628\u0631\u0646\u0627\u0645\u0647 \u06CC\u0627 \u062A\u063A\u06CC\u06CC\u0631 \u06AF\u0648\u0634\u06CC\u060C \u0627\u0632 \xAB\u067E\u0634\u062A\u06CC\u0628\u0627\u0646 \u06A9\u0627\u0645\u0644\xBB \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u06A9\u0646\u06CC\u062F.</p>`;
     openModal("modal-about");
+  }
+  var DAY_MS = 24 * 60 * 60 * 1e3;
+  function trialInfo() {
+    const start = Date.parse(state.trialStartAt || "");
+    const validStart = Number.isFinite(start) ? Math.min(start, Date.now()) : Date.now();
+    const end = validStart + TRIAL_DAYS * DAY_MS;
+    const msLeft = end - Date.now();
+    const daysLeft = msLeft > 0 ? Math.ceil(msLeft / DAY_MS) : 0;
+    return { active: daysLeft > 0, daysLeft, endAt: new Date(end).toISOString() };
+  }
+  function isLifetimeActive() {
+    return !!(state.lifetime && state.lifetime.active);
+  }
+  function isPaid() {
+    return isLifetimeActive() || !!state.sub.active;
+  }
+  function canAddPurchase() {
+    return isPaid() || trialInfo().active;
+  }
+  function subStatusText() {
+    if (isLifetimeActive()) {
+      return "\u062E\u0631\u06CC\u062F \u06A9\u0627\u0645\u0644 \u0628\u0631\u0646\u0627\u0645\u0647 \u0641\u0639\u0627\u0644 \u0627\u0633\u062A \u2014 \u0647\u0645\u0647 \u0627\u0645\u06A9\u0627\u0646\u0627\u062A \u062F\u0631 \u062F\u0633\u062A\u0631\u0633 \u0627\u0633\u062A.";
+    }
+    if (state.sub.active) {
+      const plan = Object.values(SUBSCRIPTION_PRODUCTS).find((p) => p.id === state.sub.productId);
+      return "\u0627\u0634\u062A\u0631\u0627\u06A9 \u0641\u0639\u0627\u0644 \u0627\u0633\u062A" + (plan ? " \u2014 \u067E\u0644\u0646 " + plan.label : "");
+    }
+    const t = trialInfo();
+    if (t.active) return `\u062F\u0648\u0631\u0647 \u0622\u0632\u0645\u0627\u06CC\u0634\u06CC: ${fmtNum(t.daysLeft)} \u0631\u0648\u0632 \u0627\u0632 ${fmtNum(TRIAL_DAYS)} \u0631\u0648\u0632 \u0628\u0627\u0642\u06CC \u0645\u0627\u0646\u062F\u0647 \u0627\u0633\u062A.`;
+    return "\u062F\u0648\u0631\u0647 \u0622\u0632\u0645\u0627\u06CC\u0634\u06CC \u062A\u0645\u0627\u0645 \u0634\u062F\u0647 \u0627\u0633\u062A. \u0628\u0631\u0627\u06CC \u062B\u0628\u062A \u062E\u0631\u06CC\u062F \u062C\u062F\u06CC\u062F \u0627\u0634\u062A\u0631\u0627\u06A9 \u06CC\u0627 \u062E\u0631\u06CC\u062F \u06A9\u0627\u0645\u0644 \u062A\u0647\u06CC\u0647 \u06A9\u0646\u06CC\u062F.";
+  }
+  function renderTrialAlert() {
+    const el = $("trial-alert");
+    if (!el) return;
+    if (isPaid()) {
+      el.classList.add("hidden");
+      el.innerHTML = "";
+      return;
+    }
+    const t = trialInfo();
+    const text = t.active ? `${fmtNum(t.daysLeft)} \u0631\u0648\u0632 \u0627\u0632 \u062F\u0648\u0631\u0647 \u0622\u0632\u0645\u0627\u06CC\u0634\u06CC ${fmtNum(TRIAL_DAYS)} \u0631\u0648\u0632\u0647 \u0628\u0627\u0642\u06CC \u0645\u0627\u0646\u062F\u0647 \u0627\u0633\u062A.` : "\u062F\u0648\u0631\u0647 \u0622\u0632\u0645\u0627\u06CC\u0634\u06CC \u062A\u0645\u0627\u0645 \u0634\u062F\u0647 \u0627\u0633\u062A. \u0628\u0631\u0627\u06CC \u062B\u0628\u062A \u062E\u0631\u06CC\u062F \u062C\u062F\u06CC\u062F \u0627\u0634\u062A\u0631\u0627\u06A9 \u06CC\u0627 \u062E\u0631\u06CC\u062F \u06A9\u0627\u0645\u0644 \u062A\u0647\u06CC\u0647 \u06A9\u0646\u06CC\u062F.";
+    el.innerHTML = `<span>${esc2(text)}</span><button type="button" class="btn small primary backup-btn" data-action="show-subscription">\u0627\u0634\u062A\u0631\u0627\u06A9</button>`;
+    el.classList.remove("hidden");
+  }
+  function priceTextFor(plan) {
+    const fromBazaar = state.prices && state.prices[plan.id];
+    return String(fromBazaar || plan.price || "").trim();
+  }
+  function renderPlanButtons() {
+    const monthly = $("buy-monthly");
+    if (monthly) {
+      const price = priceTextFor(SUBSCRIPTION_PRODUCTS.monthly);
+      monthly.textContent = "\u062E\u0631\u06CC\u062F \u0627\u0634\u062A\u0631\u0627\u06A9 \u0645\u0627\u0647\u0627\u0646\u0647" + (price ? " \u2014 " + price : "");
+    }
+    const yearly = $("buy-yearly");
+    if (yearly) {
+      const price = priceTextFor(SUBSCRIPTION_PRODUCTS.yearly);
+      yearly.textContent = "\u062E\u0631\u06CC\u062F \u0627\u0634\u062A\u0631\u0627\u06A9 \u0633\u0627\u0644\u0627\u0646\u0647" + (price ? " \u2014 " + price : "");
+    }
+    const lifetime = $("buy-lifetime");
+    if (lifetime) {
+      const price = priceTextFor(LIFETIME_PRODUCT);
+      lifetime.textContent = price ? `${LIFETIME_PRODUCT.label} \u2014 ${price}` : LIFETIME_PRODUCT.label;
+    }
+  }
+  function renderSubscriptionUI() {
+    const el = $("sub-status");
+    if (el) el.textContent = subStatusText();
+    renderPlanButtons();
+    const plans = $("sub-plans");
+    if (plans) plans.classList.toggle("hidden", isPaid());
+    renderTrialAlert();
+  }
+  function startSubscriptionWatch() {
+    setInterval(() => {
+      if (!document.hidden) renderSubscriptionUI();
+    }, 60 * 1e3);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      renderSubscriptionUI();
+      if (isNativeBilling()) refreshBillingStatus({ silent: true }).catch(() => {
+      });
+    });
+  }
+  function setSubModalStatus(msg) {
+    const el = $("sub-modal-status");
+    if (el) el.textContent = msg || "";
+  }
+  function billingErrorText(err) {
+    const raw = String(err && (err.code || err.message) || err || "");
+    const code = raw.toLowerCase();
+    if (code.includes("not_configured")) return "\u0641\u0631\u0648\u0634\u06AF\u0627\u0647 \u0647\u0646\u0648\u0632 \u062A\u0646\u0638\u06CC\u0645 \u0646\u0634\u062F\u0647 \u0627\u0633\u062A. \u0644\u0637\u0641\u0627\u064B \u0628\u0639\u062F\u0627\u064B \u062F\u0648\u0628\u0627\u0631\u0647 \u0627\u0645\u062A\u062D\u0627\u0646 \u06A9\u0646\u06CC\u062F.";
+    if (code.includes("canceled")) return "\u062E\u0631\u06CC\u062F \u0644\u063A\u0648 \u0634\u062F.";
+    if (code.includes("not_native")) return "\u062E\u0631\u06CC\u062F \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u0646\u062F\u0631\u0648\u06CC\u062F \u0645\u0645\u06A9\u0646 \u0627\u0633\u062A.";
+    if (code.includes("busy")) return "\u06CC\u06A9 \u062E\u0631\u06CC\u062F \u062F\u0631 \u062D\u0627\u0644 \u0627\u0646\u062C\u0627\u0645 \u0627\u0633\u062A. \u06A9\u0645\u06CC \u0635\u0628\u0631 \u06A9\u0646\u06CC\u062F.";
+    if (code.includes("bazaar") || code.includes("connection") || code.includes("poolakey")) {
+      return "\u0627\u062A\u0635\u0627\u0644 \u0628\u0647 \u06A9\u0627\u0641\u0647\u200C\u0628\u0627\u0632\u0627\u0631 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062F. \u0645\u0637\u0645\u0626\u0646 \u0634\u0648\u06CC\u062F \u06A9\u0627\u0641\u0647\u200C\u0628\u0627\u0632\u0627\u0631 \u0631\u0648\u06CC \u06AF\u0648\u0634\u06CC \u0646\u0635\u0628 \u0627\u0633\u062A \u0648 \u0628\u0631\u0646\u0627\u0645\u0647 \u0627\u0632 \u06A9\u0627\u0641\u0647\u200C\u0628\u0627\u0632\u0627\u0631 \u0646\u0635\u0628 \u0634\u062F\u0647 \u0627\u0633\u062A.";
+    }
+    return "\u062E\u0631\u06CC\u062F \u0627\u0646\u062C\u0627\u0645 \u0646\u0634\u062F. \u0644\u0637\u0641\u0627\u064B \u062F\u0648\u0628\u0627\u0631\u0647 \u0627\u0645\u062A\u062D\u0627\u0646 \u06A9\u0646\u06CC\u062F.";
+  }
+  function openSubscriptionModal(reason) {
+    const t = trialInfo();
+    const textEl = $("sub-modal-text");
+    if (textEl) {
+      if (isLifetimeActive()) {
+        textEl.textContent = "\u062E\u0631\u06CC\u062F \u06A9\u0627\u0645\u0644 \u0628\u0631\u0646\u0627\u0645\u0647 \u0641\u0639\u0627\u0644 \u0627\u0633\u062A \u0648 \u0647\u0645\u0647 \u0627\u0645\u06A9\u0627\u0646\u0627\u062A \u0628\u0631\u0646\u0627\u0645\u0647 \u0628\u0631\u0627\u06CC \u0647\u0645\u06CC\u0634\u0647 \u062F\u0631 \u062F\u0633\u062A\u0631\u0633 \u0627\u0633\u062A.";
+      } else if (state.sub.active) {
+        textEl.textContent = "\u0627\u0634\u062A\u0631\u0627\u06A9 \u0634\u0645\u0627 \u0641\u0639\u0627\u0644 \u0627\u0633\u062A \u0648 \u0647\u0645\u0647 \u0627\u0645\u06A9\u0627\u0646\u0627\u062A \u0628\u0631\u0646\u0627\u0645\u0647 \u062F\u0631 \u062F\u0633\u062A\u0631\u0633 \u0627\u0633\u062A.";
+      } else if (t.active) {
+        textEl.textContent = `${fmtNum(t.daysLeft)} \u0631\u0648\u0632 \u0627\u0632 \u062F\u0648\u0631\u0647 \u0622\u0632\u0645\u0627\u06CC\u0634\u06CC ${fmtNum(TRIAL_DAYS)} \u0631\u0648\u0632\u0647 \u0628\u0627\u0642\u06CC \u0645\u0627\u0646\u062F\u0647 \u0627\u0633\u062A. \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u06CC\u062F \u0627\u0632 \u0647\u0645\u06CC\u0646 \u062D\u0627\u0644\u0627 \u0627\u0634\u062A\u0631\u0627\u06A9 \u062A\u0647\u06CC\u0647 \u06A9\u0646\u06CC\u062F \u06CC\u0627 \u0628\u0631\u0646\u0627\u0645\u0647 \u0631\u0627 \u06A9\u0627\u0645\u0644 \u0628\u062E\u0631\u06CC\u062F.`;
+      } else if (reason === "locked") {
+        textEl.textContent = `\u062F\u0648\u0631\u0647 \u0622\u0632\u0645\u0627\u06CC\u0634\u06CC ${fmtNum(TRIAL_DAYS)} \u0631\u0648\u0632\u0647 \u062A\u0645\u0627\u0645 \u0634\u062F\u0647 \u0627\u0633\u062A. \u0628\u0631\u0627\u06CC \u062B\u0628\u062A \u062E\u0631\u06CC\u062F \u062C\u062F\u06CC\u062F \u0627\u0634\u062A\u0631\u0627\u06A9 \u062A\u0647\u06CC\u0647 \u06A9\u0646\u06CC\u062F \u06CC\u0627 \u0628\u0631\u0646\u0627\u0645\u0647 \u0631\u0627 \u06A9\u0627\u0645\u0644 \u0628\u062E\u0631\u06CC\u062F. \u062F\u06CC\u062F\u0646 \u062E\u0631\u06CC\u062F\u0647\u0627\u060C \u06AF\u0632\u0627\u0631\u0634 \u0648 \u067E\u0634\u062A\u06CC\u0628\u0627\u0646\u200C\u06AF\u06CC\u0631\u06CC \u0647\u0645\u0686\u0646\u0627\u0646 \u0622\u0632\u0627\u062F \u0627\u0633\u062A.`;
+      } else {
+        textEl.textContent = `\u062F\u0648\u0631\u0647 \u0622\u0632\u0645\u0627\u06CC\u0634\u06CC ${fmtNum(TRIAL_DAYS)} \u0631\u0648\u0632\u0647 \u062A\u0645\u0627\u0645 \u0634\u062F\u0647 \u0627\u0633\u062A. \u0628\u0631\u0627\u06CC \u062B\u0628\u062A \u062E\u0631\u06CC\u062F \u062C\u062F\u06CC\u062F \u0627\u0634\u062A\u0631\u0627\u06A9 \u062A\u0647\u06CC\u0647 \u06A9\u0646\u06CC\u062F \u06CC\u0627 \u0628\u0631\u0646\u0627\u0645\u0647 \u0631\u0627 \u06A9\u0627\u0645\u0644 \u0628\u062E\u0631\u06CC\u062F.`;
+      }
+    }
+    setSubModalStatus(isPaid() ? subStatusText() : "");
+    openModal("modal-subscription");
+  }
+  async function saveSubState() {
+    try {
+      await db_default.setSetting("subActive", !!state.sub.active);
+      await db_default.setSetting("subProductId", state.sub.productId || "");
+      await db_default.setSetting("subOrderId", state.sub.orderId || "");
+      await db_default.setSetting("subCheckedAt", state.sub.checkedAt || "");
+      await db_default.setSetting("lifetimeActive", !!state.lifetime.active);
+      await db_default.setSetting("lifetimeProductId", state.lifetime.productId || "");
+      await db_default.setSetting("lifetimeOrderId", state.lifetime.orderId || "");
+      await db_default.setSetting("lifetimeCheckedAt", state.lifetime.checkedAt || "");
+    } catch (err) {
+      console.warn("save subscription failed", err);
+    }
+  }
+  async function initTrialAndSub() {
+    try {
+      let trialStartAt = await db_default.getSetting("trialStartAt", "");
+      if (!trialStartAt || !Number.isFinite(Date.parse(trialStartAt))) {
+        trialStartAt = nowIso();
+        await db_default.setSetting("trialStartAt", trialStartAt);
+      }
+      state.trialStartAt = trialStartAt;
+      state.sub = {
+        active: !!await db_default.getSetting("subActive", false),
+        productId: await db_default.getSetting("subProductId", ""),
+        orderId: await db_default.getSetting("subOrderId", ""),
+        checkedAt: await db_default.getSetting("subCheckedAt", "")
+      };
+      state.lifetime = {
+        active: !!await db_default.getSetting("lifetimeActive", false),
+        productId: await db_default.getSetting("lifetimeProductId", ""),
+        orderId: await db_default.getSetting("lifetimeOrderId", ""),
+        checkedAt: await db_default.getSetting("lifetimeCheckedAt", "")
+      };
+    } catch (err) {
+      console.warn("init trial failed", err);
+    }
+    if (isNativeBilling()) {
+      refreshBillingStatus({ silent: true }).catch(() => {
+      });
+    }
+  }
+  async function refreshBillingStatus({ silent } = {}) {
+    const res = await fetchBillingStatus();
+    if (res && res.verified) {
+      const at = nowIso();
+      const lifetime = !!res.lifetime;
+      state.lifetime = {
+        active: lifetime,
+        productId: lifetime ? res.productId || "" : "",
+        orderId: lifetime ? res.orderId || "" : "",
+        checkedAt: at
+      };
+      state.sub = {
+        active: !!res.active && !lifetime,
+        productId: lifetime ? "" : res.productId || "",
+        orderId: lifetime ? "" : res.orderId || "",
+        checkedAt: at
+      };
+      if (res.prices && typeof res.prices === "object") state.prices = res.prices;
+      await saveSubState();
+      renderSubscriptionUI();
+      if (state.view === "settings") fillSettingsForm();
+      if (!silent) setSubModalStatus(res.active ? subStatusText() : "\u0627\u0634\u062A\u0631\u0627\u06A9 \u06CC\u0627 \u062E\u0631\u06CC\u062F \u0641\u0639\u0627\u0644\u06CC \u067E\u06CC\u062F\u0627 \u0646\u0634\u062F.");
+      return res;
+    }
+    if (!silent && res && res.error) {
+      const msg = billingErrorText(res.error);
+      setSubModalStatus(msg);
+      showToast(msg);
+    }
+    return res;
+  }
+  async function buySubscription(planKey) {
+    const plan = SUBSCRIPTION_PRODUCTS[planKey];
+    if (!plan) return;
+    if (!isNativeBilling()) {
+      setSubModalStatus("\u062E\u0631\u06CC\u062F \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u0646\u062F\u0631\u0648\u06CC\u062F \u0645\u0645\u06A9\u0646 \u0627\u0633\u062A.");
+      return;
+    }
+    if (state.billingBusy) return;
+    state.billingBusy = true;
+    setSubModalStatus("\u062F\u0631 \u062D\u0627\u0644 \u0627\u062A\u0635\u0627\u0644 \u0628\u0647 \u06A9\u0627\u0641\u0647\u200C\u0628\u0627\u0632\u0627\u0631...");
+    try {
+      const res = await purchaseSubscription(plan.id);
+      if (res && res.ok) {
+        state.sub = {
+          active: true,
+          productId: res.productId || plan.id,
+          orderId: res.orderId || "",
+          checkedAt: nowIso()
+        };
+        await saveSubState();
+        setSubModalStatus("\u0627\u0634\u062A\u0631\u0627\u06A9 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0641\u0639\u0627\u0644 \u0634\u062F. \u0627\u0632 \u062E\u0631\u06CC\u062F \u0634\u0645\u0627 \u0633\u067E\u0627\u0633\u06AF\u0632\u0627\u0631\u06CC\u0645.");
+        renderSubscriptionUI();
+        showToast("\u0627\u0634\u062A\u0631\u0627\u06A9 \u0641\u0639\u0627\u0644 \u0634\u062F.");
+        closeModalEl($("modal-subscription"));
+        if (state.view === "settings") fillSettingsForm();
+        if (state.view === "dashboard") renderDashboard();
+      } else {
+        setSubModalStatus("\u062E\u0631\u06CC\u062F \u06A9\u0627\u0645\u0644 \u0646\u0634\u062F.");
+      }
+    } catch (err) {
+      setSubModalStatus(billingErrorText(err));
+    } finally {
+      state.billingBusy = false;
+    }
+  }
+  async function buyLifetime() {
+    if (!isNativeBilling()) {
+      setSubModalStatus("\u062E\u0631\u06CC\u062F \u0641\u0642\u0637 \u062F\u0631 \u0646\u0633\u062E\u0647 \u0627\u0646\u062F\u0631\u0648\u06CC\u062F \u0645\u0645\u06A9\u0646 \u0627\u0633\u062A.");
+      return;
+    }
+    if (state.billingBusy) return;
+    state.billingBusy = true;
+    setSubModalStatus("\u062F\u0631 \u062D\u0627\u0644 \u0627\u062A\u0635\u0627\u0644 \u0628\u0647 \u06A9\u0627\u0641\u0647\u200C\u0628\u0627\u0632\u0627\u0631...");
+    try {
+      const res = await purchaseLifetime(LIFETIME_PRODUCT.id);
+      if (res && res.ok) {
+        state.lifetime = {
+          active: true,
+          productId: res.productId || LIFETIME_PRODUCT.id,
+          orderId: res.orderId || "",
+          checkedAt: nowIso()
+        };
+        state.sub = { active: false, productId: "", orderId: "", checkedAt: nowIso() };
+        await saveSubState();
+        setSubModalStatus("\u062E\u0631\u06CC\u062F \u06A9\u0627\u0645\u0644 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0627\u0646\u062C\u0627\u0645 \u0634\u062F. \u0627\u0632 \u062E\u0631\u06CC\u062F \u0634\u0645\u0627 \u0633\u067E\u0627\u0633\u06AF\u0632\u0627\u0631\u06CC\u0645.");
+        renderSubscriptionUI();
+        showToast("\u062E\u0631\u06CC\u062F \u06A9\u0627\u0645\u0644 \u0628\u0631\u0646\u0627\u0645\u0647 \u0641\u0639\u0627\u0644 \u0634\u062F.");
+        closeModalEl($("modal-subscription"));
+        if (state.view === "settings") fillSettingsForm();
+        if (state.view === "dashboard") renderDashboard();
+      } else {
+        setSubModalStatus("\u062E\u0631\u06CC\u062F \u06A9\u0627\u0645\u0644 \u0646\u0634\u062F.");
+      }
+    } catch (err) {
+      setSubModalStatus(billingErrorText(err));
+    } finally {
+      state.billingBusy = false;
+    }
   }
   async function onDocumentClick(e) {
     if (!(e.target instanceof Element)) return;
@@ -5727,6 +6083,18 @@
           break;
         case "show-about":
           showAbout();
+          break;
+        case "show-subscription":
+          openSubscriptionModal("info");
+          break;
+        case "buy-sub":
+          await buySubscription(el.dataset.product);
+          break;
+        case "buy-lifetime":
+          await buyLifetime();
+          break;
+        case "refresh-sub":
+          await refreshBillingStatus({ silent: false });
           break;
         case "clear-all":
           confirmClearAll();
@@ -5872,10 +6240,12 @@
       console.error("init db failed", err);
       showToast("\u062E\u0637\u0627 \u062F\u0631 \u0628\u0627\u0632 \u06A9\u0631\u062F\u0646 \u062F\u06CC\u062A\u0627\u0628\u06CC\u0633 \u0645\u062D\u0644\u06CC.");
     }
+    await initTrialAndSub();
     applyTheme(state.settings.theme || "system");
     setSpeechHandlers(speechHandlers);
     bindEvents();
     switchView("dashboard");
+    startSubscriptionWatch();
     if (navigator.storage && typeof navigator.storage.persist === "function") {
       navigator.storage.persist().catch(() => {
       });

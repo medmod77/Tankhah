@@ -41,6 +41,8 @@
 
       <div id="backup-alert" class="backup-alert hidden"></div>
 
+      <div id="trial-alert" class="backup-alert hidden"></div>
+
       <div class="quick-actions">
         <button class="quick-btn" data-action="new-voice"><span class="qi">🎙️</span><span>ثبت صوتی</span></button>
         <button class="quick-btn" data-action="new-manual"><span class="qi">✏️</span><span>ثبت دستی</span></button>
@@ -164,6 +166,12 @@
           </select>
         </label>
         <button class="btn primary" data-action="save-settings">ذخیره تنظیمات</button>
+      </div>
+
+      <div class="panel">
+        <h3>اشتراک و اعتبار</h3>
+        <div id="sub-status" class="backup-status"></div>
+        <button class="btn primary" data-action="show-subscription">مدیریت اشتراک</button>
       </div>
 
       <div class="panel">
@@ -369,6 +377,24 @@
     <div class="modal-actions">
       <button class="btn" type="button" data-action="close-modal">بستن</button>
       <button class="btn primary" type="button" data-action="pick-today">امروز</button>
+    </div>
+  </div>
+</div>
+
+<!-- مودال اشتراک -->
+<div class="modal hidden" id="modal-subscription">
+  <div class="modal-card">
+    <h3>اشتراک تنخواه من</h3>
+    <p id="sub-modal-text" class="muted"></p>
+    <div id="sub-modal-status" class="backup-status"></div>
+    <div id="sub-plans">
+      <button class="btn primary" type="button" data-action="buy-sub" data-product="monthly" id="buy-monthly">خرید اشتراک ماهانه — ۴۹٬۰۰۰ تومان</button>
+      <button class="btn" type="button" data-action="buy-sub" data-product="yearly" id="buy-yearly">خرید اشتراک سالانه — ۳۹۹٬۰۰۰ تومان</button>
+      <button class="btn" type="button" data-action="buy-lifetime" id="buy-lifetime">خرید کامل برنامه</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-action="close-modal">بستن</button>
+      <button class="btn" type="button" data-action="refresh-sub">بررسی وضعیت اشتراک</button>
     </div>
   </div>
 </div>
