@@ -4,6 +4,6 @@
     <string name="title_activity_main">تنخواه من</string>
     <string name="widget_label">تنخواه من</string>
     <string name="widget_description">مانده تنخواه، مصرف دوره، تعداد خریدهای دوره، خریدهای در انتظار، خرید امروز و آخرین خرید</string>
-    <string name="package_name">ir.tankhah.app</string>
-    <string name="custom_url_scheme">ir.tankhah.app</string>
+    <string name="package_name">ir.medmod.tankhah</string>
+    <string name="custom_url_scheme">ir.medmod.tankhah</string>
 </resources>

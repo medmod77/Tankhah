@@ -28,7 +28,7 @@
 
 فایل نصبی نسخه ۱.۲ در بخش Releases همین مخزن قرار دارد:
 
-`https://github.com/medmod77/Tankhah/releases/download/v1.2/tankhah-release.apk`
+`https://github.com/medmod77/Tankhah/releases/download/v1.3/tankhah-release.apk`
 
 پس از دانلود، فایل `tankhah-release.apk` را روی گوشی اندروید نصب کنید. برای نصب باید گزینه «نصب از منابع نامعتبر» را برای مرورگر یا فایل‌منیجر فعال کنید.
 
